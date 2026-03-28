@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Read(//Users/danydovi/autres/Facture Pro/**)",
+      "Bash(find lib:*)"
+    ]
+  }
+}
