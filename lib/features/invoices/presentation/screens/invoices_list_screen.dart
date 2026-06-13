@@ -197,7 +197,7 @@ class _InvoiceCard extends StatelessWidget {
     if (invoice.status == 'paid' || invoice.status == 'cancelled') {
       return false;
     }
-    return invoice.dueDate.isBefore(DateTime.now());
+    return invoice.dueDate?.isBefore(DateTime.now()) ?? false;
   }
 
   @override
@@ -287,7 +287,7 @@ class _InvoiceCard extends StatelessWidget {
                   ),
                   const SizedBox(width: 4),
                   Text(
-                    invoice.dueDate.formatShort,
+                    invoice.dueDate?.formatShort ?? '-',
                     style: theme.textTheme.bodySmall?.copyWith(
                       color: isOverdue
                           ? theme.colorScheme.error

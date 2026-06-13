@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:facturier_pro/core/constants/supabase_constants.dart';
+import 'package:facturier_pro/core/errors/error_translator.dart';
 import 'package:facturier_pro/shared/models/invoice.dart';
 
 // ── State ──────────────────────────────────────────────────────────────────
@@ -56,8 +57,7 @@ class RemindersNotifier extends StateNotifier<RemindersState> {
           .select('*, clients(*)')
           .lt('due_date', today)
           .gt('amount_due', 0)
-          .eq('is_deleted', false)
-          .inFilter('status', ['sent', 'viewed', 'partially_paid', 'overdue'])
+          .inFilter('status', ['sent', 'partially_paid', 'overdue'])
           .order('due_date', ascending: true);
 
       final invoices = (response as List)
@@ -68,8 +68,7 @@ class RemindersNotifier extends StateNotifier<RemindersState> {
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
-        error:
-            'Impossible de charger les factures en retard. Veuillez r\u00e9essayer.',
+        error: friendlyError(e, 'charger les factures en retard'),
       );
     }
   }
@@ -80,8 +79,18 @@ class RemindersNotifier extends StateNotifier<RemindersState> {
   /// In a future version, this could trigger email/WhatsApp notifications.
   Future<bool> createReminder(String invoiceId) async {
     try {
+      // company_id est obligatoire (NOT NULL + policy RLS).
+      final userId = _supabase.auth.currentUser!.id;
+      final profile = await _supabase
+          .from(SupabaseConstants.profilesTable)
+          .select('company_id')
+          .eq('id', userId)
+          .single();
+
       // Insert a reminder record into activity_logs as a lightweight approach
       await _supabase.from(SupabaseConstants.activityLogsTable).insert({
+        'company_id': profile['company_id'],
+        'user_id': userId,
         'entity_type': 'invoice',
         'entity_id': invoiceId,
         'action': 'reminder_sent',
@@ -106,7 +115,7 @@ class RemindersNotifier extends StateNotifier<RemindersState> {
       return true;
     } catch (e) {
       state = state.copyWith(
-        error: 'Impossible d\'envoyer la relance. Veuillez r\u00e9essayer.',
+        error: friendlyError(e, 'envoyer la relance'),
       );
       return false;
     }
@@ -118,6 +127,7 @@ class RemindersNotifier extends StateNotifier<RemindersState> {
   static int daysOverdue(Invoice invoice) {
     final now = DateTime.now();
     final due = invoice.dueDate;
+    if (due == null) return 0;
     return now.difference(due).inDays;
   }
 

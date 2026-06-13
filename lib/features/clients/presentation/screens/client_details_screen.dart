@@ -136,7 +136,7 @@ class _ClientDetailsScreenState extends ConsumerState<ClientDetailsScreen>
   Widget _buildContent(BuildContext context, Client client) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final isEnterprise = client.clientType == 'business';
+    final isEnterprise = client.clientType == 'company';
 
     return Scaffold(
       appBar: AppBar(
@@ -252,7 +252,7 @@ class _ClientInfoCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final isEnterprise = client.clientType == 'business';
+    final isEnterprise = client.clientType == 'company';
 
     return Container(
       margin: const EdgeInsets.all(16),

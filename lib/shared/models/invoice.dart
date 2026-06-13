@@ -6,18 +6,27 @@ class Invoice {
   final String id;
   final String companyId;
   final String clientId;
-  final String number;
+  final String? quoteId;
+  final String invoiceNumber;
   final String status;
   final DateTime issueDate;
   final DateTime? dueDate;
-  final String? notes;
   final double subtotal;
-  final double discountAmount;
-  final double taxAmount;
-  final double total;
+  final double totalTax;
+  final double totalDiscount;
+  final double totalAmount;
+  final double globalDiscountPercent;
+  final double globalDiscountAmount;
+  final double depositAmount;
   final double amountPaid;
   final double amountDue;
-  final String currencyCode;
+  final String? notes;
+  final String? terms;
+  final String? paymentInstructions;
+  final String? createdBy;
+  final DateTime? sentAt;
+  final DateTime? paidAt;
+  final DateTime? cancelledAt;
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -30,18 +39,27 @@ class Invoice {
     required this.id,
     required this.companyId,
     required this.clientId,
-    required this.number,
+    this.quoteId,
+    required this.invoiceNumber,
     this.status = 'draft',
     required this.issueDate,
     this.dueDate,
-    this.notes,
     this.subtotal = 0,
-    this.discountAmount = 0,
-    this.taxAmount = 0,
-    this.total = 0,
+    this.totalTax = 0,
+    this.totalDiscount = 0,
+    this.totalAmount = 0,
+    this.globalDiscountPercent = 0,
+    this.globalDiscountAmount = 0,
+    this.depositAmount = 0,
     this.amountPaid = 0,
     this.amountDue = 0,
-    this.currencyCode = 'XAF',
+    this.notes,
+    this.terms,
+    this.paymentInstructions,
+    this.createdBy,
+    this.sentAt,
+    this.paidAt,
+    this.cancelledAt,
     required this.createdAt,
     required this.updatedAt,
     this.client,
@@ -54,20 +72,37 @@ class Invoice {
       id: json['id'] as String,
       companyId: json['company_id'] as String,
       clientId: json['client_id'] as String,
-      number: json['number'] as String,
+      quoteId: json['quote_id'] as String?,
+      invoiceNumber: json['invoice_number'] as String,
       status: json['status'] as String? ?? 'draft',
       issueDate: DateTime.parse(json['issue_date'] as String),
       dueDate: json['due_date'] != null
           ? DateTime.parse(json['due_date'] as String)
           : null,
-      notes: json['notes'] as String?,
       subtotal: (json['subtotal'] as num?)?.toDouble() ?? 0,
-      discountAmount: (json['discount_amount'] as num?)?.toDouble() ?? 0,
-      taxAmount: (json['tax_amount'] as num?)?.toDouble() ?? 0,
-      total: (json['total'] as num?)?.toDouble() ?? 0,
+      totalTax: (json['total_tax'] as num?)?.toDouble() ?? 0,
+      totalDiscount: (json['total_discount'] as num?)?.toDouble() ?? 0,
+      totalAmount: (json['total_amount'] as num?)?.toDouble() ?? 0,
+      globalDiscountPercent:
+          (json['global_discount_percent'] as num?)?.toDouble() ?? 0,
+      globalDiscountAmount:
+          (json['global_discount_amount'] as num?)?.toDouble() ?? 0,
+      depositAmount: (json['deposit_amount'] as num?)?.toDouble() ?? 0,
       amountPaid: (json['amount_paid'] as num?)?.toDouble() ?? 0,
       amountDue: (json['amount_due'] as num?)?.toDouble() ?? 0,
-      currencyCode: json['currency_code'] as String? ?? 'XAF',
+      notes: json['notes'] as String?,
+      terms: json['terms'] as String?,
+      paymentInstructions: json['payment_instructions'] as String?,
+      createdBy: json['created_by'] as String?,
+      sentAt: json['sent_at'] != null
+          ? DateTime.parse(json['sent_at'] as String)
+          : null,
+      paidAt: json['paid_at'] != null
+          ? DateTime.parse(json['paid_at'] as String)
+          : null,
+      cancelledAt: json['cancelled_at'] != null
+          ? DateTime.parse(json['cancelled_at'] as String)
+          : null,
       createdAt: DateTime.parse(json['created_at'] as String),
       updatedAt: DateTime.parse(json['updated_at'] as String),
       client: json['clients'] != null
@@ -91,18 +126,27 @@ class Invoice {
       'id': id,
       'company_id': companyId,
       'client_id': clientId,
-      'number': number,
+      'quote_id': quoteId,
+      'invoice_number': invoiceNumber,
       'status': status,
       'issue_date': issueDate.toIso8601String().split('T').first,
       'due_date': dueDate?.toIso8601String().split('T').first,
-      'notes': notes,
       'subtotal': subtotal,
-      'discount_amount': discountAmount,
-      'tax_amount': taxAmount,
-      'total': total,
+      'total_tax': totalTax,
+      'total_discount': totalDiscount,
+      'total_amount': totalAmount,
+      'global_discount_percent': globalDiscountPercent,
+      'global_discount_amount': globalDiscountAmount,
+      'deposit_amount': depositAmount,
       'amount_paid': amountPaid,
       'amount_due': amountDue,
-      'currency_code': currencyCode,
+      'notes': notes,
+      'terms': terms,
+      'payment_instructions': paymentInstructions,
+      'created_by': createdBy,
+      'sent_at': sentAt?.toIso8601String(),
+      'paid_at': paidAt?.toIso8601String(),
+      'cancelled_at': cancelledAt?.toIso8601String(),
       'created_at': createdAt.toIso8601String(),
       'updated_at': updatedAt.toIso8601String(),
     };
@@ -112,18 +156,27 @@ class Invoice {
     String? id,
     String? companyId,
     String? clientId,
-    String? number,
+    String? quoteId,
+    String? invoiceNumber,
     String? status,
     DateTime? issueDate,
     DateTime? dueDate,
-    String? notes,
     double? subtotal,
-    double? discountAmount,
-    double? taxAmount,
-    double? total,
+    double? totalTax,
+    double? totalDiscount,
+    double? totalAmount,
+    double? globalDiscountPercent,
+    double? globalDiscountAmount,
+    double? depositAmount,
     double? amountPaid,
     double? amountDue,
-    String? currencyCode,
+    String? notes,
+    String? terms,
+    String? paymentInstructions,
+    String? createdBy,
+    DateTime? sentAt,
+    DateTime? paidAt,
+    DateTime? cancelledAt,
     DateTime? createdAt,
     DateTime? updatedAt,
     Client? client,
@@ -134,18 +187,29 @@ class Invoice {
       id: id ?? this.id,
       companyId: companyId ?? this.companyId,
       clientId: clientId ?? this.clientId,
-      number: number ?? this.number,
+      quoteId: quoteId ?? this.quoteId,
+      invoiceNumber: invoiceNumber ?? this.invoiceNumber,
       status: status ?? this.status,
       issueDate: issueDate ?? this.issueDate,
       dueDate: dueDate ?? this.dueDate,
-      notes: notes ?? this.notes,
       subtotal: subtotal ?? this.subtotal,
-      discountAmount: discountAmount ?? this.discountAmount,
-      taxAmount: taxAmount ?? this.taxAmount,
-      total: total ?? this.total,
+      totalTax: totalTax ?? this.totalTax,
+      totalDiscount: totalDiscount ?? this.totalDiscount,
+      totalAmount: totalAmount ?? this.totalAmount,
+      globalDiscountPercent:
+          globalDiscountPercent ?? this.globalDiscountPercent,
+      globalDiscountAmount:
+          globalDiscountAmount ?? this.globalDiscountAmount,
+      depositAmount: depositAmount ?? this.depositAmount,
       amountPaid: amountPaid ?? this.amountPaid,
       amountDue: amountDue ?? this.amountDue,
-      currencyCode: currencyCode ?? this.currencyCode,
+      notes: notes ?? this.notes,
+      terms: terms ?? this.terms,
+      paymentInstructions: paymentInstructions ?? this.paymentInstructions,
+      createdBy: createdBy ?? this.createdBy,
+      sentAt: sentAt ?? this.sentAt,
+      paidAt: paidAt ?? this.paidAt,
+      cancelledAt: cancelledAt ?? this.cancelledAt,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       client: client ?? this.client,
@@ -156,7 +220,7 @@ class Invoice {
 
   @override
   String toString() {
-    return 'Invoice(id: $id, number: $number, status: $status, total: $total)';
+    return 'Invoice(id: $id, invoiceNumber: $invoiceNumber, status: $status, totalAmount: $totalAmount)';
   }
 
   @override
@@ -166,18 +230,24 @@ class Invoice {
         other.id == id &&
         other.companyId == companyId &&
         other.clientId == clientId &&
-        other.number == number &&
+        other.quoteId == quoteId &&
+        other.invoiceNumber == invoiceNumber &&
         other.status == status &&
         other.issueDate == issueDate &&
         other.dueDate == dueDate &&
-        other.notes == notes &&
         other.subtotal == subtotal &&
-        other.discountAmount == discountAmount &&
-        other.taxAmount == taxAmount &&
-        other.total == total &&
+        other.totalTax == totalTax &&
+        other.totalDiscount == totalDiscount &&
+        other.totalAmount == totalAmount &&
+        other.globalDiscountPercent == globalDiscountPercent &&
+        other.globalDiscountAmount == globalDiscountAmount &&
+        other.depositAmount == depositAmount &&
         other.amountPaid == amountPaid &&
         other.amountDue == amountDue &&
-        other.currencyCode == currencyCode &&
+        other.notes == notes &&
+        other.terms == terms &&
+        other.paymentInstructions == paymentInstructions &&
+        other.createdBy == createdBy &&
         other.createdAt == createdAt &&
         other.updatedAt == updatedAt;
   }
@@ -188,18 +258,24 @@ class Invoice {
       id,
       companyId,
       clientId,
-      number,
+      quoteId,
+      invoiceNumber,
       status,
       issueDate,
       dueDate,
-      notes,
       subtotal,
-      discountAmount,
-      taxAmount,
-      total,
+      totalTax,
+      totalDiscount,
+      totalAmount,
+      globalDiscountPercent,
+      globalDiscountAmount,
+      depositAmount,
       amountPaid,
       amountDue,
-      currencyCode,
+      notes,
+      terms,
+      paymentInstructions,
+      createdBy,
       createdAt,
       updatedAt,
     ]);

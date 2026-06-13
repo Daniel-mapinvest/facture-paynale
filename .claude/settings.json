@@ -2,7 +2,14 @@
   "permissions": {
     "allow": [
       "Read(//Users/danydovi/autres/Facture Pro/**)",
-      "Bash(find lib:*)"
+      "Bash(find lib:*)",
+      "Bash(CHROME_EXECUTABLE=\"/Applications/Arc.app/Contents/MacOS/Arc\" flutter run -d web-server --web-port=8080)",
+      "Bash(curl -s -o /dev/null -w \"HTTP %{http_code}\" http://localhost:3000)",
+      "Bash(while read:*)",
+      "Bash(do sed:*)",
+      "Bash(done)",
+      "Bash(pkill -9 -f \"flutter\")",
+      "Bash(pkill -9 -f \"dart\")"
     ]
   }
 }

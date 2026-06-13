@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:facturier_pro/core/constants/supabase_constants.dart';
+import 'package:facturier_pro/core/errors/error_translator.dart';
 import 'package:facturier_pro/shared/models/client.dart';
 
 // ── State ──────────────────────────────────────────────────────────────────
@@ -99,7 +100,7 @@ class ClientsNotifier extends StateNotifier<ClientsState> {
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
-        error: 'Impossible de charger les clients. Veuillez réessayer.',
+        error: friendlyError(e, 'charger les clients'),
       );
     }
   }
@@ -126,7 +127,7 @@ class ClientsNotifier extends StateNotifier<ClientsState> {
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
-        error: 'Impossible de créer le client. Veuillez réessayer.',
+        error: friendlyError(e, 'créer le client'),
       );
       return null;
     }
@@ -154,7 +155,7 @@ class ClientsNotifier extends StateNotifier<ClientsState> {
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
-        error: 'Impossible de mettre à jour le client. Veuillez réessayer.',
+        error: friendlyError(e, 'mettre à jour le client'),
       );
       return null;
     }
@@ -176,7 +177,7 @@ class ClientsNotifier extends StateNotifier<ClientsState> {
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
-        error: 'Impossible de supprimer le client. Veuillez réessayer.',
+        error: friendlyError(e, 'supprimer le client'),
       );
       return false;
     }

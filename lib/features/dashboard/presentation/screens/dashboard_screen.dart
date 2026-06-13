@@ -340,6 +340,16 @@ class _QuickActions extends StatelessWidget {
               label: 'Nouveau client',
               onTap: () => context.push(AppRoutes.clientNew),
             ),
+            _ActionChip(
+              icon: Icons.local_shipping_outlined,
+              label: 'Bons de livraison',
+              onTap: () => context.push(AppRoutes.deliveryNotes),
+            ),
+            _ActionChip(
+              icon: Icons.shopping_cart_outlined,
+              label: 'Bons de commande',
+              onTap: () => context.push(AppRoutes.purchaseOrders),
+            ),
           ],
         ),
       ],

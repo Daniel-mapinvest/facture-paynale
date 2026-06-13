@@ -1,16 +1,16 @@
-# facturier_pro
+# Paynala Facture
 
-A new Flutter project.
+Application de gestion de devis et factures pour entrepreneurs et PME, par [Paynala](https://paynala.com).
 
-## Getting Started
+## Stack
 
-This project is a starting point for a Flutter application.
+- Flutter (Riverpod, go_router, FlexColorScheme)
+- Supabase (auth + base de données)
+- Génération PDF (devis, factures, reçus)
 
-A few resources to get you started if this is your first Flutter project:
+## Démarrage
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+```bash
+flutter pub get
+flutter run
+```

@@ -1,26 +1,31 @@
-// TODO: Add quote_items table to Supabase when ready
-// This is a stub class mirroring InvoiceItem structure so quote-related code does not crash.
-
 class QuoteItem {
   final String id;
   final String quoteId;
+  final String? catalogItemId;
   final String description;
   final double quantity;
   final double unitPrice;
-  final double discountAmount;
+  final String? unit;
   final double taxRate;
+  final double discountPercent;
+  final double discountAmount;
   final double lineTotal;
+  final int sortOrder;
   final DateTime createdAt;
 
   const QuoteItem({
     required this.id,
     required this.quoteId,
+    this.catalogItemId,
     required this.description,
     this.quantity = 1,
     this.unitPrice = 0,
-    this.discountAmount = 0,
+    this.unit,
     this.taxRate = 0,
+    this.discountPercent = 0,
+    this.discountAmount = 0,
     this.lineTotal = 0,
+    this.sortOrder = 0,
     required this.createdAt,
   });
 
@@ -28,12 +33,16 @@ class QuoteItem {
     return QuoteItem(
       id: json['id'] as String,
       quoteId: json['quote_id'] as String,
+      catalogItemId: json['catalog_item_id'] as String?,
       description: json['description'] as String,
       quantity: (json['quantity'] as num?)?.toDouble() ?? 1,
       unitPrice: (json['unit_price'] as num?)?.toDouble() ?? 0,
-      discountAmount: (json['discount_amount'] as num?)?.toDouble() ?? 0,
+      unit: json['unit'] as String?,
       taxRate: (json['tax_rate'] as num?)?.toDouble() ?? 0,
+      discountPercent: (json['discount_percent'] as num?)?.toDouble() ?? 0,
+      discountAmount: (json['discount_amount'] as num?)?.toDouble() ?? 0,
       lineTotal: (json['line_total'] as num?)?.toDouble() ?? 0,
+      sortOrder: json['sort_order'] as int? ?? 0,
       createdAt: DateTime.parse(json['created_at'] as String),
     );
   }
@@ -42,12 +51,16 @@ class QuoteItem {
     return {
       'id': id,
       'quote_id': quoteId,
+      'catalog_item_id': catalogItemId,
       'description': description,
       'quantity': quantity,
       'unit_price': unitPrice,
-      'discount_amount': discountAmount,
+      'unit': unit,
       'tax_rate': taxRate,
+      'discount_percent': discountPercent,
+      'discount_amount': discountAmount,
       'line_total': lineTotal,
+      'sort_order': sortOrder,
       'created_at': createdAt.toIso8601String(),
     };
   }
@@ -55,23 +68,31 @@ class QuoteItem {
   QuoteItem copyWith({
     String? id,
     String? quoteId,
+    String? catalogItemId,
     String? description,
     double? quantity,
     double? unitPrice,
-    double? discountAmount,
+    String? unit,
     double? taxRate,
+    double? discountPercent,
+    double? discountAmount,
     double? lineTotal,
+    int? sortOrder,
     DateTime? createdAt,
   }) {
     return QuoteItem(
       id: id ?? this.id,
       quoteId: quoteId ?? this.quoteId,
+      catalogItemId: catalogItemId ?? this.catalogItemId,
       description: description ?? this.description,
       quantity: quantity ?? this.quantity,
       unitPrice: unitPrice ?? this.unitPrice,
-      discountAmount: discountAmount ?? this.discountAmount,
+      unit: unit ?? this.unit,
       taxRate: taxRate ?? this.taxRate,
+      discountPercent: discountPercent ?? this.discountPercent,
+      discountAmount: discountAmount ?? this.discountAmount,
       lineTotal: lineTotal ?? this.lineTotal,
+      sortOrder: sortOrder ?? this.sortOrder,
       createdAt: createdAt ?? this.createdAt,
     );
   }
@@ -87,12 +108,16 @@ class QuoteItem {
     return other is QuoteItem &&
         other.id == id &&
         other.quoteId == quoteId &&
+        other.catalogItemId == catalogItemId &&
         other.description == description &&
         other.quantity == quantity &&
         other.unitPrice == unitPrice &&
-        other.discountAmount == discountAmount &&
+        other.unit == unit &&
         other.taxRate == taxRate &&
+        other.discountPercent == discountPercent &&
+        other.discountAmount == discountAmount &&
         other.lineTotal == lineTotal &&
+        other.sortOrder == sortOrder &&
         other.createdAt == createdAt;
   }
 
@@ -101,12 +126,16 @@ class QuoteItem {
     return Object.hashAll([
       id,
       quoteId,
+      catalogItemId,
       description,
       quantity,
       unitPrice,
-      discountAmount,
+      unit,
       taxRate,
+      discountPercent,
+      discountAmount,
       lineTotal,
+      sortOrder,
       createdAt,
     ]);
   }

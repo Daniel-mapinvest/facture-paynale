@@ -1,10 +1,13 @@
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
+import 'package:printing/printing.dart';
 
+import 'package:facturier_pro/shared/models/business_document.dart';
 import 'package:facturier_pro/shared/models/client.dart';
 import 'package:facturier_pro/shared/models/company.dart';
 import 'package:facturier_pro/shared/models/invoice.dart';
@@ -12,19 +15,36 @@ import 'package:facturier_pro/shared/models/quote.dart';
 
 /// Service de generation de documents PDF (factures et devis).
 class PdfService {
+  pw.Font? _regularFont;
+  pw.Font? _boldFont;
+
+  Future<void> _loadFonts() async {
+    if (_regularFont != null) return;
+    _regularFont = await PdfGoogleFonts.notoSansRegular();
+    _boldFont = await PdfGoogleFonts.notoSansBold();
+  }
+
+  pw.TextStyle _baseStyle({double fontSize = 10, bool bold = false, PdfColor? color}) {
+    return pw.TextStyle(
+      font: bold ? _boldFont : _regularFont,
+      fontBold: _boldFont,
+      fontSize: fontSize,
+      color: color,
+    );
+  }
   // ---------------------------------------------------------------------------
   // Couleurs
   // ---------------------------------------------------------------------------
-  static const _primaryColor = PdfColor.fromInt(0xFF1A237E); // indigo fonce
-  static const _accentColor = PdfColor.fromInt(0xFF283593);
-  static const _lightBg = PdfColor.fromInt(0xFFF5F5F5);
-  static const _borderColor = PdfColor.fromInt(0xFFBDBDBD);
-  static const _headerBg = PdfColor.fromInt(0xFF1A237E);
+  static const _primaryColor = PdfColor.fromInt(0xFFB91C1C); // rouge Paynala fonce
+  static const _accentColor = PdfColor.fromInt(0xFFDC2626);
+  static const _lightBg = PdfColor.fromInt(0xFFF9FAFB);
+  static const _borderColor = PdfColor.fromInt(0xFFD1D5DB);
+  static const _headerBg = PdfColor.fromInt(0xFFB91C1C);
   static const _headerText = PdfColors.white;
-  static const _altRowBg = PdfColor.fromInt(0xFFF0F0F8);
-  static const _totalBg = PdfColor.fromInt(0xFFE8EAF6);
-  static const _darkText = PdfColor.fromInt(0xFF212121);
-  static const _mutedText = PdfColor.fromInt(0xFF757575);
+  static const _altRowBg = PdfColor.fromInt(0xFFFEF2F2);
+  static const _totalBg = PdfColor.fromInt(0xFFFEE2E2);
+  static const _darkText = PdfColor.fromInt(0xFF171717);
+  static const _mutedText = PdfColor.fromInt(0xFF6B7280);
 
   // ---------------------------------------------------------------------------
   // Methodes publiques
@@ -35,6 +55,7 @@ class PdfService {
     Invoice invoice,
     Company company,
   ) async {
+    await _loadFonts();
     final client = invoice.client;
     final items = invoice.items ?? [];
 
@@ -45,10 +66,15 @@ class PdfService {
       title: 'Facture ${invoice.invoiceNumber}',
     );
 
+    final pageTheme = pw.PageTheme(
+      pageFormat: PdfPageFormat.a4,
+      margin: const pw.EdgeInsets.symmetric(horizontal: 40, vertical: 32),
+      theme: pw.ThemeData.withFont(base: _regularFont!, bold: _boldFont!),
+    );
+
     pdf.addPage(
       pw.MultiPage(
-        pageFormat: PdfPageFormat.a4,
-        margin: const pw.EdgeInsets.symmetric(horizontal: 40, vertical: 32),
+        pageTheme: pageTheme,
         header: (context) => _buildHeader(
           company: company,
           logoImage: logoImage,
@@ -74,6 +100,7 @@ class PdfService {
             discountPercents: items.map((e) => e.discountPercent).toList(),
             lineTotals: items.map((e) => e.lineTotal).toList(),
             currency: company.currency,
+            taxLabel: company.taxName,
           ),
           pw.SizedBox(height: 12),
           _buildTotalsSection(
@@ -85,18 +112,17 @@ class PdfService {
             amountDue: invoice.amountDue,
             currency: company.currency,
             isInvoice: true,
+            taxLabel: company.taxName,
           ),
           if (invoice.notes != null && invoice.notes!.isNotEmpty) ...[
-            pw.SizedBox(height: 20),
+            pw.SizedBox(height: 8),
             _buildNotesSection(invoice.notes!),
           ],
           if (invoice.terms != null &&
               invoice.terms!.isNotEmpty) ...[
-            pw.SizedBox(height: 12),
+            pw.SizedBox(height: 6),
             _buildTermsSection(invoice.terms!),
           ],
-          pw.SizedBox(height: 16),
-          _buildPaymentInstructions(company),
         ],
       ),
     );
@@ -109,6 +135,7 @@ class PdfService {
     Quote quote,
     Company company,
   ) async {
+    await _loadFonts();
     final client = quote.client;
     final items = quote.items ?? [];
 
@@ -119,10 +146,15 @@ class PdfService {
       title: 'Devis ${quote.quoteNumber}',
     );
 
+    final pageTheme = pw.PageTheme(
+      pageFormat: PdfPageFormat.a4,
+      margin: const pw.EdgeInsets.symmetric(horizontal: 40, vertical: 32),
+      theme: pw.ThemeData.withFont(base: _regularFont!, bold: _boldFont!),
+    );
+
     pdf.addPage(
       pw.MultiPage(
-        pageFormat: PdfPageFormat.a4,
-        margin: const pw.EdgeInsets.symmetric(horizontal: 40, vertical: 32),
+        pageTheme: pageTheme,
         header: (context) => _buildHeader(
           company: company,
           logoImage: logoImage,
@@ -148,6 +180,7 @@ class PdfService {
             discountPercents: items.map((e) => e.discountPercent).toList(),
             lineTotals: items.map((e) => e.lineTotal).toList(),
             currency: company.currency,
+            taxLabel: company.taxName,
           ),
           pw.SizedBox(height: 12),
           _buildTotalsSection(
@@ -157,24 +190,112 @@ class PdfService {
             totalAmount: quote.totalAmount,
             currency: company.currency,
             isInvoice: false,
+            taxLabel: company.taxName,
           ),
           if (quote.notes != null && quote.notes!.isNotEmpty) ...[
-            pw.SizedBox(height: 20),
+            pw.SizedBox(height: 8),
             _buildNotesSection(quote.notes!),
           ],
           if (quote.terms != null &&
               quote.terms!.isNotEmpty) ...[
-            pw.SizedBox(height: 12),
+            pw.SizedBox(height: 6),
             _buildTermsSection(quote.terms!),
           ],
-          pw.SizedBox(height: 16),
-          _buildPaymentInstructions(company),
         ],
       ),
     );
 
     return pdf.save();
   }
+
+  /// Génère un PDF de document secondaire (bon de livraison / bon de commande).
+  Future<Uint8List> generateDocumentPdf(
+    BusinessDocument doc,
+    Company company,
+  ) async {
+    await _loadFonts();
+    final client = doc.client;
+    final items = doc.items;
+
+    final logoImage = await _fetchLogo(company.logoUrl);
+
+    final pdf = pw.Document(
+      author: company.name,
+      title: '${DocumentKind.label(doc.kind)} ${doc.documentNumber}',
+    );
+
+    final pageTheme = pw.PageTheme(
+      pageFormat: PdfPageFormat.a4,
+      margin: const pw.EdgeInsets.symmetric(horizontal: 40, vertical: 32),
+      theme: pw.ThemeData.withFont(base: _regularFont!, bold: _boldFont!),
+    );
+
+    final secondLabel = doc.kind == DocumentKind.deliveryNote
+        ? 'Date de livraison'
+        : 'Date souhaitée';
+
+    pdf.addPage(
+      pw.MultiPage(
+        pageTheme: pageTheme,
+        header: (context) => _buildHeader(
+          company: company,
+          logoImage: logoImage,
+          documentTitle: DocumentKind.pdfTitle(doc.kind),
+          documentNumber: doc.documentNumber,
+          issueDateLabel: "Date d'emission",
+          issueDate: doc.issueDate,
+          secondDateLabel: secondLabel,
+          secondDate: doc.dueDate,
+          status: _documentStatusLabel(doc.status),
+        ),
+        footer: (context) => _buildFooter(company, context),
+        build: (context) => [
+          pw.SizedBox(height: 8),
+          _buildClientSection(client, isInvoice: false),
+          pw.SizedBox(height: 20),
+          _buildLineItemsTable(
+            descriptions: items.map((e) => e.description).toList(),
+            quantities: items.map((e) => e.quantity).toList(),
+            units: items.map((e) => e.unit).toList(),
+            unitPrices: items.map((e) => e.unitPrice).toList(),
+            taxRates: items.map((e) => e.taxRate).toList(),
+            discountPercents: items.map((e) => e.discountPercent).toList(),
+            lineTotals: items.map((e) => e.lineTotal).toList(),
+            currency: company.currency,
+            taxLabel: company.taxName,
+          ),
+          pw.SizedBox(height: 12),
+          _buildTotalsSection(
+            subtotal: doc.subtotal,
+            taxAmount: doc.totalTax,
+            discountAmount: doc.totalDiscount,
+            totalAmount: doc.totalAmount,
+            currency: company.currency,
+            isInvoice: false,
+            taxLabel: company.taxName,
+          ),
+          if (doc.notes != null && doc.notes!.isNotEmpty) ...[
+            pw.SizedBox(height: 8),
+            _buildNotesSection(doc.notes!),
+          ],
+          if (doc.terms != null && doc.terms!.isNotEmpty) ...[
+            pw.SizedBox(height: 6),
+            _buildTermsSection(doc.terms!),
+          ],
+        ],
+      ),
+    );
+
+    return pdf.save();
+  }
+
+  String _documentStatusLabel(String status) => switch (status) {
+        'draft' => 'Brouillon',
+        'sent' => 'Validé',
+        'completed' => 'Terminé',
+        'cancelled' => 'Annulé',
+        _ => status,
+      };
 
   // ---------------------------------------------------------------------------
   // En-tete du document
@@ -188,7 +309,7 @@ class PdfService {
     required String issueDateLabel,
     required DateTime issueDate,
     required String secondDateLabel,
-    required DateTime secondDate,
+    DateTime? secondDate,
     required String status,
   }) {
     return pw.Column(
@@ -286,7 +407,7 @@ class PdfService {
     required String issueDateLabel,
     required DateTime issueDate,
     required String secondDateLabel,
-    required DateTime secondDate,
+    DateTime? secondDate,
     required String status,
   }) {
     final dateFormat = DateFormat('dd/MM/yyyy');
@@ -304,7 +425,7 @@ class PdfService {
           pw.SizedBox(height: 3),
           _docInfoRow(issueDateLabel, dateFormat.format(issueDate)),
           pw.SizedBox(height: 3),
-          _docInfoRow(secondDateLabel, dateFormat.format(secondDate)),
+          _docInfoRow(secondDateLabel, secondDate != null ? dateFormat.format(secondDate) : '-'),
           pw.SizedBox(height: 3),
           _docInfoRow('Statut', status),
         ],
@@ -410,8 +531,9 @@ class PdfService {
     required List<double> discountPercents,
     required List<double> lineTotals,
     required String currency,
+    String taxLabel = 'Taxe',
   }) {
-    final headers = ['Description', 'Qte', 'Prix unit.', 'Taxe', 'Remise', 'Total HT'];
+    final headers = ['Description', 'Qte', 'Prix unit.', taxLabel, 'Remise', 'Total HT'];
     final colWidths = <int, pw.TableColumnWidth>{
       0: const pw.FlexColumnWidth(3.5),
       1: const pw.FlexColumnWidth(1),
@@ -422,7 +544,7 @@ class PdfService {
     };
 
     return pw.TableHelper.fromTextArray(
-      border: pw.TableBorder.all(color: PdfColor.fromInt(0xFFE0E0E0), width: 0.5),
+      border: pw.TableBorder.all(color: PdfColor.fromInt(0xFFE5E7EB), width: 0.5),
       headerDecoration: const pw.BoxDecoration(color: _headerBg),
       headerStyle: pw.TextStyle(
         fontSize: 9,
@@ -479,10 +601,11 @@ class PdfService {
     double amountDue = 0,
     required String currency,
     required bool isInvoice,
+    String taxLabel = 'taxes',
   }) {
     final rows = <_TotalRow>[
       _TotalRow('Sous-total HT', _formatCurrency(subtotal, currency)),
-      _TotalRow('Total taxes', _formatCurrency(taxAmount, currency)),
+      _TotalRow('Total $taxLabel', _formatCurrency(taxAmount, currency)),
     ];
 
     if (discountAmount > 0) {
@@ -570,7 +693,7 @@ class PdfService {
   pw.Widget _buildLabeledBlock(String title, String body) {
     return pw.Container(
       width: double.infinity,
-      padding: const pw.EdgeInsets.all(10),
+      padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 6),
       decoration: pw.BoxDecoration(
         color: _lightBg,
         borderRadius: pw.BorderRadius.circular(4),
@@ -620,7 +743,7 @@ class PdfService {
       decoration: pw.BoxDecoration(
         border: pw.Border.all(color: _accentColor, width: 0.8),
         borderRadius: pw.BorderRadius.circular(4),
-        color: PdfColor.fromInt(0xFFFAFAFF),
+        color: PdfColor.fromInt(0xFFFFFBFA),
       ),
       child: pw.Column(
         crossAxisAlignment: pw.CrossAxisAlignment.start,

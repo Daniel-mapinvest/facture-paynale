@@ -34,30 +34,83 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   Future<void> _onRegister() async {
     if (!_formKey.currentState!.validate()) return;
 
-    final success = await ref.read(authProvider.notifier).signUp(
-          email: _emailController.text.trim(),
+    final email = _emailController.text.trim();
+    final result = await ref.read(authProvider.notifier).signUp(
+          email: email,
           password: _passwordController.text,
           fullName: _fullNameController.text.trim(),
         );
 
     if (!mounted) return;
 
-    if (success) {
-      context.go(AppRoutes.companySetup);
-    } else {
-      final error = ref.read(authProvider).error;
-      if (error != null) {
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            SnackBar(
-              content: Text(error),
-              backgroundColor: Theme.of(context).colorScheme.error,
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
-      }
+    switch (result) {
+      case SignUpResult.success:
+        context.go(AppRoutes.dashboard);
+      case SignUpResult.needsEmailConfirmation:
+        await _showEmailConfirmationDialog(email);
+        if (mounted) context.go(AppRoutes.login);
+      case SignUpResult.failure:
+        final error = ref.read(authProvider).error;
+        if (error != null) {
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(
+              SnackBar(
+                content: Text(error),
+                backgroundColor: Theme.of(context).colorScheme.error,
+                behavior: SnackBarBehavior.floating,
+              ),
+            );
+        }
     }
+  }
+
+  Future<void> _showEmailConfirmationDialog(String email) {
+    final theme = Theme.of(context);
+    return showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        icon: Icon(
+          Icons.mark_email_unread_outlined,
+          size: 48,
+          color: theme.colorScheme.primary,
+        ),
+        title: const Text('Confirmez votre adresse e-mail'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Votre compte a bien été créé !\n\n'
+              'Un e-mail de confirmation a été envoyé à :',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              email,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Cliquez sur le lien dans cet e-mail pour activer votre '
+              'compte, puis connectez-vous.\n\n'
+              'Pensez à vérifier vos courriers indésirables (spam).',
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyMedium,
+            ),
+          ],
+        ),
+        actions: [
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Compris'),
+          ),
+        ],
+      ),
+    );
   }
 
   @override

@@ -34,6 +34,7 @@ class _CompanySettingsScreenState extends ConsumerState<CompanySettingsScreen> {
   final _taxIdController = TextEditingController();
   final _tradeRegisterController = TextEditingController();
   final _defaultTaxRateController = TextEditingController();
+  final _taxNameController = TextEditingController();
   final _defaultPaymentTermsController = TextEditingController();
 
   // Num\u00e9rotation
@@ -65,6 +66,7 @@ class _CompanySettingsScreenState extends ConsumerState<CompanySettingsScreen> {
     _taxIdController.dispose();
     _tradeRegisterController.dispose();
     _defaultTaxRateController.dispose();
+    _taxNameController.dispose();
     _defaultPaymentTermsController.dispose();
     _invoicePrefixController.dispose();
     _quotePrefixController.dispose();
@@ -92,6 +94,7 @@ class _CompanySettingsScreenState extends ConsumerState<CompanySettingsScreen> {
     _taxIdController.text = company.taxId ?? '';
     _tradeRegisterController.text = company.tradeRegister ?? '';
     _defaultTaxRateController.text = company.defaultTaxRate.toString();
+    _taxNameController.text = company.taxName;
     _defaultPaymentTermsController.text =
         company.defaultPaymentTerms.toString();
     _invoicePrefixController.text =
@@ -145,6 +148,9 @@ class _CompanySettingsScreenState extends ConsumerState<CompanySettingsScreen> {
           : _tradeRegisterController.text.trim(),
       'default_tax_rate':
           double.tryParse(_defaultTaxRateController.text) ?? 19.25,
+      'tax_name': _taxNameController.text.trim().isEmpty
+          ? 'TVA'
+          : _taxNameController.text.trim(),
       'default_payment_terms':
           int.tryParse(_defaultPaymentTermsController.text) ?? 30,
       'invoice_prefix': _invoicePrefixController.text.trim().isEmpty
@@ -400,6 +406,19 @@ class _CompanySettingsScreenState extends ConsumerState<CompanySettingsScreen> {
                       border: OutlineInputBorder(),
                     ),
                     textCapitalization: TextCapitalization.characters,
+                  ),
+                  const SizedBox(height: 12),
+
+                  TextFormField(
+                    controller: _taxNameController,
+                    textCapitalization: TextCapitalization.characters,
+                    decoration: const InputDecoration(
+                      labelText: 'Libellé de la taxe',
+                      hintText: 'TVA, IGS, GST…',
+                      helperText: 'La taxe applicable dans votre pays',
+                      prefixIcon: Icon(Icons.label_outlined),
+                      border: OutlineInputBorder(),
+                    ),
                   ),
                   const SizedBox(height: 12),
 

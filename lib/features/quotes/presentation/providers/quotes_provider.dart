@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
 import 'package:facturier_pro/core/constants/supabase_constants.dart';
+import 'package:facturier_pro/core/errors/error_translator.dart';
 import 'package:facturier_pro/core/utils/calculation_utils.dart';
 import 'package:facturier_pro/shared/models/quote.dart';
 import 'package:facturier_pro/shared/models/catalog_item.dart';
@@ -87,7 +88,7 @@ class QuotesListNotifier extends StateNotifier<QuotesListState> {
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
-        error: 'Impossible de charger les devis. Veuillez reessayer.',
+        error: friendlyError(e, 'charger les devis'),
       );
     }
   }
@@ -108,7 +109,7 @@ class QuotesListNotifier extends StateNotifier<QuotesListState> {
       return true;
     } catch (e) {
       state = state.copyWith(
-        error: 'Impossible de mettre a jour le statut.',
+        error: friendlyError(e, 'mettre à jour le statut'),
       );
       return false;
     }
@@ -126,9 +127,86 @@ class QuotesListNotifier extends StateNotifier<QuotesListState> {
       return true;
     } catch (e) {
       state = state.copyWith(
-        error: 'Impossible de supprimer le devis.',
+        error: friendlyError(e, 'supprimer le devis'),
       );
       return false;
+    }
+  }
+
+  /// Duplicates a quote (creates a new draft with the same data and items).
+  Future<String?> duplicateQuote(Quote source) async {
+    try {
+      final newId = const Uuid().v4();
+      final now = DateTime.now();
+      final companyId = source.companyId;
+
+      // Generate a new quote number
+      String quoteNumber;
+      try {
+        final result = await _supabase.rpc(
+          SupabaseConstants.rpcGenerateQuoteNumber,
+          params: {'p_company_id': companyId},
+        );
+        quoteNumber = result as String;
+      } catch (_) {
+        quoteNumber = 'DEV-${now.millisecondsSinceEpoch}';
+      }
+
+      // Insert the new quote as a fresh draft
+      await _supabase.from(SupabaseConstants.quotesTable).insert({
+        'id': newId,
+        'company_id': companyId,
+        'client_id': source.clientId,
+        'quote_number': quoteNumber,
+        'status': 'draft',
+        'issue_date': now.toIso8601String().split('T').first,
+        'validity_date': now
+            .add(const Duration(days: 30))
+            .toIso8601String()
+            .split('T')
+            .first,
+        'subtotal': source.subtotal,
+        'total_tax': source.totalTax,
+        'total_discount': source.totalDiscount,
+        'total_amount': source.totalAmount,
+        'global_discount_percent': source.globalDiscountPercent,
+        'global_discount_amount': source.globalDiscountAmount,
+        'notes': source.notes,
+        'terms': source.terms,
+      });
+
+      // Duplicate line items
+      final items = source.items;
+      if (items.isNotEmpty) {
+        final itemsData = items.asMap().entries.map((entry) {
+          final item = entry.value;
+          return {
+            'quote_id': newId,
+            'catalog_item_id': item.catalogItemId,
+            'description': item.description,
+            'quantity': item.quantity,
+            'unit': item.unit,
+            'unit_price': item.unitPrice,
+            'tax_rate': item.taxRate,
+            'discount_percent': item.discountPercent,
+            'discount_amount': item.discountAmount,
+            'line_total': item.lineTotal,
+            'sort_order': entry.key,
+          };
+        }).toList();
+
+        await _supabase
+            .from(SupabaseConstants.quoteItemsTable)
+            .insert(itemsData);
+      }
+
+      await loadQuotes();
+      return newId;
+    } catch (e) {
+      state = state.copyWith(
+        error: friendlyError(e, 'dupliquer le devis'),
+      );
+      return null;
     }
   }
 
@@ -240,7 +318,8 @@ class QuoteFormNotifier extends StateNotifier<QuoteFormState> {
       : super(QuoteFormState(
           issueDate: DateTime.now(),
           validityDate: DateTime.now().add(const Duration(days: 30)),
-          lineItems: [EditableLineItem()],
+          lineItems: quoteId != null ? [] : [EditableLineItem()],
+          isLoading: quoteId != null,
         )) {
     if (quoteId != null) {
       _loadExistingQuote();
@@ -256,6 +335,11 @@ class QuoteFormNotifier extends StateNotifier<QuoteFormState> {
   Future<void> _loadExistingQuote() async {
     state = state.copyWith(isLoading: true);
     try {
+      // Dispose old line items to avoid controller leaks
+      for (final item in state.lineItems) {
+        item.dispose();
+      }
+
       final response = await _supabase
           .from(SupabaseConstants.quotesTable)
           .select('*, clients(*), quote_items(*)')
@@ -275,11 +359,11 @@ class QuoteFormNotifier extends StateNotifier<QuoteFormState> {
         );
       }).toList();
 
-      state = state.copyWith(
+      state = QuoteFormState(
         isLoading: false,
         clientId: quote.clientId,
         issueDate: quote.issueDate,
-        validityDate: quote.validityDate,
+        validityDate: quote.validityDate ?? DateTime.now().add(const Duration(days: 30)),
         lineItems: items.isEmpty ? [EditableLineItem()] : items,
         globalDiscountPercent: quote.globalDiscountPercent,
         globalDiscountAmount: quote.globalDiscountAmount,
@@ -290,7 +374,7 @@ class QuoteFormNotifier extends StateNotifier<QuoteFormState> {
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
-        error: 'Impossible de charger le devis.',
+        error: friendlyError(e, 'charger le devis'),
       );
     }
   }
@@ -376,6 +460,23 @@ class QuoteFormNotifier extends StateNotifier<QuoteFormState> {
       return null;
     }
 
+    // Sync controllers to properties before saving
+    for (final item in state.lineItems) {
+      item.description = item.descriptionController.text;
+      item.quantity = double.tryParse(
+              item.quantityController.text.replaceAll(',', '.')) ??
+          item.quantity;
+      item.unitPrice = double.tryParse(
+              item.unitPriceController.text.replaceAll(',', '.')) ??
+          item.unitPrice;
+      item.taxRate = double.tryParse(
+              item.taxRateController.text.replaceAll(',', '.')) ??
+          item.taxRate;
+      item.discountPercent = double.tryParse(
+              item.discountController.text.replaceAll(',', '.')) ??
+          item.discountPercent;
+    }
+
     final validLines = state.lineItems
         .where((item) => item.description.trim().isNotEmpty)
         .toList();
@@ -427,22 +528,32 @@ class QuoteFormNotifier extends StateNotifier<QuoteFormState> {
         state = state.copyWith(isSaving: false);
         return quoteId;
       } else {
+        final newId = _uuid.v4();
+        final userId = _supabase.auth.currentUser?.id;
+
+        // Get company_id from profile
+        final profileResp = await _supabase
+            .from('profiles')
+            .select('company_id')
+            .eq('id', userId!)
+            .single();
+        final companyId = profileResp['company_id'] as String;
+
         // Generate quote number
         String quoteNumber;
         try {
-          final result =
-              await _supabase.rpc(SupabaseConstants.rpcNextQuoteNumber);
+          final result = await _supabase.rpc(
+            SupabaseConstants.rpcGenerateQuoteNumber,
+            params: {'p_company_id': companyId},
+          );
           quoteNumber = result as String;
         } catch (_) {
           quoteNumber = 'DEV-${now.millisecondsSinceEpoch}';
         }
 
-        final newId = _uuid.v4();
-        final userId = _supabase.auth.currentUser?.id;
-
         await _supabase.from(SupabaseConstants.quotesTable).insert({
           'id': newId,
-          'company_id': userId,
+          'company_id': companyId,
           'client_id': state.clientId,
           'quote_number': quoteNumber,
           'status': status,
@@ -473,7 +584,7 @@ class QuoteFormNotifier extends StateNotifier<QuoteFormState> {
     } catch (e) {
       state = state.copyWith(
         isSaving: false,
-        error: 'Erreur lors de la sauvegarde du devis : $e',
+        error: friendlyError(e, 'sauvegarder le devis'),
       );
       return null;
     }

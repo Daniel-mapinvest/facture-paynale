@@ -1,4 +1,4 @@
-/// Text style constants for Facturier Pro.
+/// Text style constants for Paynala Facture.
 library;
 
 import 'package:flutter/material.dart';

@@ -206,7 +206,7 @@ class _ClientCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
-    final isEnterprise = client.clientType == 'business';
+    final isEnterprise = client.clientType == 'company';
 
     return Card(
       elevation: 0,

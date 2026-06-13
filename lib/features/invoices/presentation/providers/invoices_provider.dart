@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:uuid/uuid.dart';
 
 import 'package:facturier_pro/core/constants/supabase_constants.dart';
+import 'package:facturier_pro/core/errors/error_translator.dart';
 import 'package:facturier_pro/core/utils/calculation_utils.dart';
 import 'package:facturier_pro/shared/models/invoice.dart';
 import 'package:facturier_pro/shared/models/quote.dart';
@@ -88,7 +89,7 @@ class InvoicesListNotifier extends StateNotifier<InvoicesListState> {
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
-        error: 'Impossible de charger les factures. Veuillez reessayer.',
+        error: friendlyError(e, 'charger les factures'),
       );
     }
   }
@@ -122,7 +123,7 @@ class InvoicesListNotifier extends StateNotifier<InvoicesListState> {
       return true;
     } catch (e) {
       state = state.copyWith(
-        error: 'Impossible de mettre a jour le statut.',
+        error: friendlyError(e, 'mettre à jour le statut'),
       );
       return false;
     }
@@ -141,9 +142,91 @@ class InvoicesListNotifier extends StateNotifier<InvoicesListState> {
       return true;
     } catch (e) {
       state = state.copyWith(
-        error: 'Impossible de supprimer la facture.',
+        error: friendlyError(e, 'supprimer la facture'),
       );
       return false;
+    }
+  }
+
+  /// Duplicates an invoice (creates a new draft with the same data and items).
+  Future<String?> duplicateInvoice(Invoice source) async {
+    try {
+      final newId = const Uuid().v4();
+      final now = DateTime.now();
+      final companyId = source.companyId;
+
+      // Generate a new invoice number
+      String invoiceNumber;
+      try {
+        final result = await _supabase.rpc(
+          SupabaseConstants.rpcGenerateInvoiceNumber,
+          params: {'p_company_id': companyId},
+        );
+        invoiceNumber = result as String;
+      } catch (_) {
+        invoiceNumber = 'FAC-${now.millisecondsSinceEpoch}';
+      }
+
+      // Insert new invoice
+      await _supabase.from(SupabaseConstants.invoicesTable).insert({
+        'id': newId,
+        'company_id': companyId,
+        'client_id': source.clientId,
+        'invoice_number': invoiceNumber,
+        'status': 'draft',
+        'issue_date': now.toIso8601String().split('T').first,
+        'due_date': now
+            .add(const Duration(days: 30))
+            .toIso8601String()
+            .split('T')
+            .first,
+        'subtotal': source.subtotal,
+        'total_tax': source.totalTax,
+        'total_discount': source.totalDiscount,
+        'total_amount': source.totalAmount,
+        'global_discount_percent': source.globalDiscountPercent,
+        'global_discount_amount': source.globalDiscountAmount,
+        'deposit_amount': 0,
+        'amount_paid': 0,
+        'amount_due': source.totalAmount,
+        'notes': source.notes,
+        'terms': source.terms,
+        'payment_instructions': source.paymentInstructions,
+      });
+
+      // Duplicate line items
+      final items = source.items;
+      if (items.isNotEmpty) {
+        final itemsData = items.asMap().entries.map((entry) {
+          final item = entry.value;
+          return {
+            'invoice_id': newId,
+            'catalog_item_id': item.catalogItemId,
+            'description': item.description,
+            'quantity': item.quantity,
+            'unit': item.unit,
+            'unit_price': item.unitPrice,
+            'tax_rate': item.taxRate,
+            'discount_percent': item.discountPercent,
+            'discount_amount': item.discountAmount,
+            'line_total': item.lineTotal,
+            'sort_order': entry.key,
+          };
+        }).toList();
+
+        await _supabase
+            .from(SupabaseConstants.invoiceItemsTable)
+            .insert(itemsData);
+      }
+
+      // Refresh the list
+      await loadInvoices();
+      return newId;
+    } catch (e) {
+      state = state.copyWith(
+        error: friendlyError(e, 'dupliquer la facture'),
+      );
+      return null;
     }
   }
 
@@ -268,7 +351,8 @@ class InvoiceFormNotifier extends StateNotifier<InvoiceFormState> {
       : super(InvoiceFormState(
           issueDate: DateTime.now(),
           dueDate: DateTime.now().add(const Duration(days: 30)),
-          lineItems: [EditableLineItem()],
+          lineItems: (invoiceId != null || fromQuoteId != null) ? [] : [EditableLineItem()],
+          isLoading: invoiceId != null || fromQuoteId != null,
         )) {
     if (invoiceId != null) {
       _loadExistingInvoice();
@@ -287,6 +371,10 @@ class InvoiceFormNotifier extends StateNotifier<InvoiceFormState> {
   Future<void> _loadExistingInvoice() async {
     state = state.copyWith(isLoading: true);
     try {
+      for (final item in state.lineItems) {
+        item.dispose();
+      }
+
       final response = await _supabase
           .from(SupabaseConstants.invoicesTable)
           .select('*, clients(*), invoice_items(*), payments(*)')
@@ -306,12 +394,12 @@ class InvoiceFormNotifier extends StateNotifier<InvoiceFormState> {
         );
       }).toList();
 
-      state = state.copyWith(
+      state = InvoiceFormState(
         isLoading: false,
         clientId: invoice.clientId,
         quoteId: invoice.quoteId,
         issueDate: invoice.issueDate,
-        dueDate: invoice.dueDate,
+        dueDate: invoice.dueDate ?? DateTime.now().add(const Duration(days: 30)),
         lineItems: items.isEmpty ? [EditableLineItem()] : items,
         globalDiscountPercent: invoice.globalDiscountPercent,
         globalDiscountAmount: invoice.globalDiscountAmount,
@@ -324,7 +412,7 @@ class InvoiceFormNotifier extends StateNotifier<InvoiceFormState> {
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
-        error: 'Impossible de charger la facture.',
+        error: friendlyError(e, 'charger la facture'),
       );
     }
   }
@@ -367,7 +455,7 @@ class InvoiceFormNotifier extends StateNotifier<InvoiceFormState> {
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
-        error: 'Impossible de charger le devis source.',
+        error: friendlyError(e, 'charger le devis source'),
       );
     }
   }
@@ -463,6 +551,23 @@ class InvoiceFormNotifier extends StateNotifier<InvoiceFormState> {
       return null;
     }
 
+    // Sync controllers to properties before saving
+    for (final item in state.lineItems) {
+      item.description = item.descriptionController.text;
+      item.quantity = double.tryParse(
+              item.quantityController.text.replaceAll(',', '.')) ??
+          item.quantity;
+      item.unitPrice = double.tryParse(
+              item.unitPriceController.text.replaceAll(',', '.')) ??
+          item.unitPrice;
+      item.taxRate = double.tryParse(
+              item.taxRateController.text.replaceAll(',', '.')) ??
+          item.taxRate;
+      item.discountPercent = double.tryParse(
+              item.discountController.text.replaceAll(',', '.')) ??
+          item.discountPercent;
+    }
+
     final validLines = state.lineItems
         .where((item) => item.description.trim().isNotEmpty)
         .toList();
@@ -525,22 +630,32 @@ class InvoiceFormNotifier extends StateNotifier<InvoiceFormState> {
         state = state.copyWith(isSaving: false);
         return invoiceId;
       } else {
+        final newId = _uuid.v4();
+        final userId = _supabase.auth.currentUser?.id;
+
+        // Get company_id from profile
+        final profileResp = await _supabase
+            .from('profiles')
+            .select('company_id')
+            .eq('id', userId!)
+            .single();
+        final companyId = profileResp['company_id'] as String;
+
         // Generate invoice number
         String invoiceNumber;
         try {
-          final result =
-              await _supabase.rpc(SupabaseConstants.rpcNextInvoiceNumber);
+          final result = await _supabase.rpc(
+            SupabaseConstants.rpcGenerateInvoiceNumber,
+            params: {'p_company_id': companyId},
+          );
           invoiceNumber = result as String;
         } catch (_) {
           invoiceNumber = 'FAC-${now.millisecondsSinceEpoch}';
         }
 
-        final newId = _uuid.v4();
-        final userId = _supabase.auth.currentUser?.id;
-
         final insertData = <String, dynamic>{
           'id': newId,
-          'company_id': userId,
+          'company_id': companyId,
           'client_id': state.clientId,
           'quote_id': state.quoteId,
           'invoice_number': invoiceNumber,
@@ -591,7 +706,7 @@ class InvoiceFormNotifier extends StateNotifier<InvoiceFormState> {
     } catch (e) {
       state = state.copyWith(
         isSaving: false,
-        error: 'Erreur lors de la sauvegarde de la facture : $e',
+        error: friendlyError(e, 'sauvegarder la facture'),
       );
       return null;
     }

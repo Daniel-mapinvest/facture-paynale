@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../features/auth/presentation/screens/login_screen.dart';
 import '../features/auth/presentation/screens/register_screen.dart';
 import '../features/auth/presentation/screens/forgot_password_screen.dart';
+import '../features/auth/presentation/screens/reset_password_screen.dart';
 import '../features/onboarding/presentation/screens/onboarding_screen.dart';
 import '../features/company_setup/presentation/screens/company_setup_screen.dart';
 import '../features/dashboard/presentation/screens/dashboard_screen.dart';
@@ -23,6 +24,12 @@ import '../features/invoices/presentation/screens/invoice_details_screen.dart';
 import '../features/payments/presentation/screens/payment_form_screen.dart';
 import '../features/settings/presentation/screens/settings_screen.dart';
 import '../features/settings/presentation/screens/company_settings_screen.dart';
+import '../features/export/presentation/screens/export_screen.dart';
+import '../features/collaborators/presentation/screens/collaborators_screen.dart';
+import '../features/documents/presentation/screens/documents_list_screen.dart';
+import '../features/documents/presentation/screens/document_form_screen.dart';
+import '../features/documents/presentation/screens/document_details_screen.dart';
+import '../shared/models/business_document.dart';
 import '../shared/widgets/app_shell.dart';
 
 // Route paths
@@ -31,6 +38,7 @@ class AppRoutes {
   static const String login = '/login';
   static const String register = '/register';
   static const String forgotPassword = '/forgot-password';
+  static const String resetPassword = '/reset-password';
   static const String companySetup = '/company-setup';
   static const String dashboard = '/dashboard';
   static const String clients = '/clients';
@@ -51,6 +59,10 @@ class AppRoutes {
   static const String paymentNew = '/invoices/:invoiceId/payment/new';
   static const String settings = '/settings';
   static const String companySettings = '/settings/company';
+  static const String export = '/settings/export';
+  static const String collaborators = '/settings/collaborators';
+  static const String deliveryNotes = '/delivery-notes';
+  static const String purchaseOrders = '/purchase-orders';
 }
 
 final _rootNavigatorKey = GlobalKey<NavigatorState>();
@@ -64,15 +76,19 @@ final routerProvider = Provider<GoRouter>((ref) {
     redirect: (context, state) {
       final session = Supabase.instance.client.auth.currentSession;
       final isLoggedIn = session != null;
-      final isAuthRoute = state.matchedLocation == AppRoutes.login ||
-          state.matchedLocation == AppRoutes.register ||
-          state.matchedLocation == AppRoutes.forgotPassword ||
-          state.matchedLocation == AppRoutes.onboarding;
+      final path = state.matchedLocation;
 
+      final isAuthRoute = path == AppRoutes.login ||
+          path == AppRoutes.register ||
+          path == AppRoutes.forgotPassword ||
+          path == AppRoutes.onboarding;
+
+      // Not logged in → go to login (except auth routes)
       if (!isLoggedIn && !isAuthRoute) {
         return AppRoutes.login;
       }
 
+      // Logged in on auth route → go to dashboard
       if (isLoggedIn && isAuthRoute) {
         return AppRoutes.dashboard;
       }
@@ -96,6 +112,12 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: AppRoutes.forgotPassword,
         builder: (context, state) => const ForgotPasswordScreen(),
+      ),
+      // Accessible uniquement avec la session de récupération créée par le
+      // lien "mot de passe oublié" (le redirect renvoie au login sinon).
+      GoRoute(
+        path: AppRoutes.resetPassword,
+        builder: (context, state) => const ResetPasswordScreen(),
       ),
       GoRoute(
         path: AppRoutes.companySetup,
@@ -218,6 +240,43 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: AppRoutes.companySettings,
         builder: (context, state) => const CompanySettingsScreen(),
       ),
+      GoRoute(
+        path: AppRoutes.export,
+        builder: (context, state) => const ExportScreen(),
+      ),
+      GoRoute(
+        path: AppRoutes.collaborators,
+        builder: (context, state) => const CollaboratorsScreen(),
+      ),
+
+      // ── Bons de livraison (BL) & bons de commande (BC) ──────────────
+      for (final kind in const [
+        DocumentKind.deliveryNote,
+        DocumentKind.purchaseOrder,
+      ]) ...[
+        GoRoute(
+          path: '/${DocumentKind.path(kind)}',
+          builder: (context, state) => DocumentsListScreen(kind: kind),
+        ),
+        GoRoute(
+          path: '/${DocumentKind.path(kind)}/new',
+          builder: (context, state) => DocumentFormScreen(kind: kind),
+        ),
+        GoRoute(
+          path: '/${DocumentKind.path(kind)}/:id',
+          builder: (context, state) => DocumentDetailsScreen(
+            kind: kind,
+            documentId: state.pathParameters['id']!,
+          ),
+        ),
+        GoRoute(
+          path: '/${DocumentKind.path(kind)}/:id/edit',
+          builder: (context, state) => DocumentFormScreen(
+            kind: kind,
+            documentId: state.pathParameters['id'],
+          ),
+        ),
+      ],
     ],
     errorBuilder: (context, state) => Scaffold(
       body: Center(

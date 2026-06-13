@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 
 import 'package:facturier_pro/core/constants/app_constants.dart';
 import 'package:facturier_pro/core/constants/supabase_constants.dart';
+import 'package:facturier_pro/core/errors/error_translator.dart';
 
 // ── State ──────────────────────────────────────────────────────────────────
 
@@ -25,6 +26,7 @@ class CompanySetupState {
   final String taxId;
   final String tradeRegister;
   final double defaultTaxRate;
+  final String taxName;
   final String invoicePrefix;
   final String quotePrefix;
   final String currency;
@@ -52,6 +54,7 @@ class CompanySetupState {
     this.taxId = '',
     this.tradeRegister = '',
     this.defaultTaxRate = AppConstants.defaultTaxRate,
+    this.taxName = 'TVA',
     this.invoicePrefix = AppConstants.defaultInvoicePrefix,
     this.quotePrefix = AppConstants.defaultQuotePrefix,
     this.currency = AppConstants.defaultCurrency,
@@ -79,6 +82,7 @@ class CompanySetupState {
     String? taxId,
     String? tradeRegister,
     double? defaultTaxRate,
+    String? taxName,
     String? invoicePrefix,
     String? quotePrefix,
     String? currency,
@@ -104,6 +108,7 @@ class CompanySetupState {
       taxId: taxId ?? this.taxId,
       tradeRegister: tradeRegister ?? this.tradeRegister,
       defaultTaxRate: defaultTaxRate ?? this.defaultTaxRate,
+      taxName: taxName ?? this.taxName,
       invoicePrefix: invoicePrefix ?? this.invoicePrefix,
       quotePrefix: quotePrefix ?? this.quotePrefix,
       currency: currency ?? this.currency,
@@ -165,6 +170,8 @@ class CompanySetupNotifier extends StateNotifier<CompanySetupState> {
       state = state.copyWith(tradeRegister: v, clearError: true);
   void updateDefaultTaxRate(double v) =>
       state = state.copyWith(defaultTaxRate: v, clearError: true);
+  void updateTaxName(String v) => state = state.copyWith(
+      taxName: v.trim().isEmpty ? 'TVA' : v.trim(), clearError: true);
   void updateInvoicePrefix(String v) =>
       state = state.copyWith(invoicePrefix: v, clearError: true);
   void updateQuotePrefix(String v) =>
@@ -204,42 +211,30 @@ class CompanySetupNotifier extends StateNotifier<CompanySetupState> {
 
     try {
       final userId = _client.auth.currentUser!.id;
-      final companyId = const Uuid().v4();
-      final now = DateTime.now().toUtc().toIso8601String();
 
-      // 1. Insert company
-      await _client.from(SupabaseConstants.businessesTable).insert({
+      // 1. Generate ID locally, insert without SELECT (avoids RLS conflict)
+      final companyId = const Uuid().v4();
+
+      await _client.from('companies').insert({
         'id': companyId,
+        'owner_id': userId,
         'name': state.companyName.trim(),
         'email': _nullIfEmpty(state.companyEmail),
         'phone': _nullIfEmpty(state.companyPhone),
         'address': _nullIfEmpty(state.companyAddress),
         'city': _nullIfEmpty(state.companyCity),
         'country': _nullIfEmpty(state.companyCountry),
-        'activity_type': _nullIfEmpty(state.activityType),
-        'tax_id': _nullIfEmpty(state.taxId),
-        'trade_register': _nullIfEmpty(state.tradeRegister),
         'default_tax_rate': state.defaultTaxRate,
+        'tax_name': state.taxName,
         'invoice_prefix': state.invoicePrefix,
         'quote_prefix': state.quotePrefix,
-        'currency': state.currency,
         'default_payment_terms': state.defaultPaymentTerms,
-        'bank_name': _nullIfEmpty(state.bankName),
-        'bank_account_name': _nullIfEmpty(state.bankAccountName),
-        'bank_account_number': _nullIfEmpty(state.bankAccountNumber),
-        'bank_iban': _nullIfEmpty(state.bankIban),
-        'mobile_money_provider': _nullIfEmpty(state.mobileMoneyProvider),
-        'mobile_money_number': _nullIfEmpty(state.mobileMoneyNumber),
-        'owner_id': userId,
-        'created_at': now,
-        'updated_at': now,
       });
 
-      // 2. Update profile
-      await _client.from(SupabaseConstants.profilesTable).update({
+      // 2. Link company to user profile
+      await _client.from('profiles').update({
         'company_id': companyId,
         'onboarding_completed': true,
-        'updated_at': now,
       }).eq('id', userId);
 
       state = state.copyWith(isLoading: false);
@@ -247,7 +242,7 @@ class CompanySetupNotifier extends StateNotifier<CompanySetupState> {
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
-        error: 'Impossible de créer l\'entreprise. Veuillez réessayer.',
+        error: friendlyError(e, 'créer votre entreprise'),
       );
       return false;
     }

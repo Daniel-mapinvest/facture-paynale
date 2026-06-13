@@ -141,60 +141,77 @@ class _CatalogFormScreenState extends ConsumerState<CatalogFormScreen> {
     };
 
     try {
+      final notifier = ref.read(catalogProvider.notifier);
+      CatalogItem? result;
+
       if (isEditMode && _existingItem != null) {
-        final result = await ref
-            .read(catalogProvider.notifier)
-            .updateItem(widget.itemId!, data);
-        if (result != null && mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Article mis à jour avec succès.'),
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
-          context.pop();
-        }
+        result = await notifier.updateItem(widget.itemId!, data);
       } else {
         final userId = Supabase.instance.client.auth.currentUser?.id;
-        if (userId == null) return;
+        if (userId == null) {
+          throw const _FormException('Session expirée. Reconnectez-vous.');
+        }
 
         final profileResponse = await Supabase.instance.client
             .from('profiles')
             .select('company_id')
             .eq('id', userId)
             .single();
-        final companyId = profileResponse['company_id'] as String;
+        final companyId = profileResponse['company_id'] as String?;
+        if (companyId == null) {
+          throw const _FormException(
+            'Aucune entreprise associée à votre compte. '
+            'Terminez la configuration de votre entreprise avant de créer un article.',
+          );
+        }
 
         data['id'] = const Uuid().v4();
         data['company_id'] = companyId;
         data['is_active'] = true;
         data['created_at'] = now;
 
-        final result =
-            await ref.read(catalogProvider.notifier).createItem(data);
-        if (result != null && mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Article créé avec succès.'),
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
-          context.pop();
-        }
+        result = await notifier.createItem(data);
       }
-    } catch (e) {
-      if (mounted) {
+
+      if (!mounted) return;
+
+      if (result != null) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: const Text('Une erreur est survenue. Veuillez réessayer.'),
-            backgroundColor: Theme.of(context).colorScheme.error,
+            content: Text(
+              isEditMode
+                  ? 'Article mis à jour avec succès.'
+                  : 'Article créé avec succès.',
+            ),
             behavior: SnackBarBehavior.floating,
           ),
         );
+        context.pop();
+      } else {
+        // createItem/updateItem ont échoué : l'erreur réelle est dans le provider.
+        final error = ref.read(catalogProvider).error ??
+            'Échec de l\'enregistrement de l\'article.';
+        _showError(error);
       }
+    } on _FormException catch (e) {
+      _showError(e.message);
+    } catch (e) {
+      _showError('Une erreur est survenue : $e');
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
+  }
+
+  void _showError(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: Theme.of(context).colorScheme.error,
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 5),
+      ),
+    );
   }
 
   @override
@@ -413,7 +430,7 @@ class _CatalogFormScreenState extends ConsumerState<CatalogFormScreen> {
                           ],
                           textInputAction: TextInputAction.done,
                           decoration: const InputDecoration(
-                            labelText: 'Taux de TVA',
+                            labelText: 'Taux de taxe (%)',
                             hintText: '19.25',
                             prefixIcon: Icon(Icons.percent_outlined),
                             border: OutlineInputBorder(),
@@ -456,6 +473,13 @@ class _CatalogFormScreenState extends ConsumerState<CatalogFormScreen> {
             ),
     );
   }
+}
+
+// ── Form-level validation exception (message prêt à afficher) ───────────────
+
+class _FormException implements Exception {
+  final String message;
+  const _FormException(this.message);
 }
 
 // ── Section Header ─────────────────────────────────────────────────────────

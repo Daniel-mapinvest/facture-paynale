@@ -5,7 +5,15 @@ import 'package:go_router/go_router.dart';
 import 'package:facturier_pro/core/constants/app_constants.dart';
 import 'package:facturier_pro/routing/app_router.dart';
 import 'package:facturier_pro/shared/widgets/confirm_dialog.dart';
+import 'package:facturier_pro/features/auth/presentation/providers/auth_provider.dart';
+import 'package:facturier_pro/features/catalog/presentation/providers/catalog_provider.dart';
+import 'package:facturier_pro/features/clients/presentation/providers/clients_provider.dart';
+import 'package:facturier_pro/features/dashboard/presentation/providers/dashboard_provider.dart';
+import 'package:facturier_pro/features/invoices/presentation/providers/invoices_provider.dart';
+import 'package:facturier_pro/features/quotes/presentation/providers/quotes_provider.dart';
+import 'package:facturier_pro/features/reminders/presentation/providers/reminders_provider.dart';
 import 'package:facturier_pro/features/settings/presentation/providers/settings_provider.dart';
+import 'package:facturier_pro/theme/theme_provider.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
   const SettingsScreen({super.key});
@@ -21,6 +29,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     // Refresh data when screen appears
     Future.microtask(() {
       ref.read(settingsProvider.notifier).loadAll();
+      ref.read(settingsProvider.notifier).loadMyCompanies();
     });
   }
 
@@ -74,6 +83,152 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             ),
           );
       }
+    }
+  }
+
+  Future<void> _changePassword() async {
+    final confirmed = await showDialog<String>(
+      context: context,
+      builder: (ctx) => const _ChangePasswordDialog(),
+    );
+
+    if (confirmed == null || !mounted) return;
+
+    final success =
+        await ref.read(settingsProvider.notifier).changePassword(confirmed);
+    if (!mounted) return;
+
+    if (success) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: const Text('Mot de passe modifié avec succès'),
+            backgroundColor: Theme.of(context).colorScheme.primary,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+    } else {
+      final error = ref.read(settingsProvider).error;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(error ?? 'Impossible de changer le mot de passe.'),
+            backgroundColor: Theme.of(context).colorScheme.error,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+    }
+  }
+
+  Future<void> _showCompanySwitcher() async {
+    // Rafraîchit la liste avant ouverture
+    await ref.read(settingsProvider.notifier).loadMyCompanies();
+    if (!mounted) return;
+
+    final settings = ref.read(settingsProvider);
+    final currentId = settings.profile?.companyId;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Text(
+                  'Mes entreprises',
+                  style: Theme.of(sheetContext).textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Flexible(
+                child: ListView(
+                  shrinkWrap: true,
+                  children: [
+                    for (final c in settings.myCompanies)
+                      ListTile(
+                        leading: CircleAvatar(
+                          child: Text(c.name.substring(0, 1).toUpperCase()),
+                        ),
+                        title: Text(c.name),
+                        subtitle: c.city != null ? Text(c.city!) : null,
+                        trailing: c.id == currentId
+                            ? Icon(
+                                Icons.check_circle,
+                                color:
+                                    Theme.of(sheetContext).colorScheme.primary,
+                              )
+                            : null,
+                        onTap: c.id == currentId
+                            ? null
+                            : () async {
+                                Navigator.pop(sheetContext);
+                                await _switchCompany(c.id, c.name);
+                              },
+                      ),
+                  ],
+                ),
+              ),
+              const Divider(height: 1),
+              ListTile(
+                leading: const Icon(Icons.add_business_outlined),
+                title: const Text('Créer une nouvelle entreprise'),
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  context.push(AppRoutes.companySetup);
+                },
+              ),
+              const SizedBox(height: 8),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _switchCompany(String companyId, String companyName) async {
+    final success =
+        await ref.read(settingsProvider.notifier).switchCompany(companyId);
+    if (!mounted) return;
+
+    if (success) {
+      // Recharge toutes les données : elles sont scopées sur
+      // l'entreprise active.
+      ref.invalidate(dashboardProvider);
+      ref.invalidate(clientsProvider);
+      ref.invalidate(catalogProvider);
+      ref.invalidate(quotesListProvider);
+      ref.invalidate(invoicesListProvider);
+      ref.invalidate(remindersProvider);
+
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text('Entreprise active : $companyName'),
+            backgroundColor: Theme.of(context).colorScheme.primary,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+    } else {
+      final error = ref.read(settingsProvider).error;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(error ?? 'Impossible de changer d\'entreprise.'),
+            backgroundColor: Theme.of(context).colorScheme.error,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
     }
   }
 
@@ -143,16 +298,11 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                         const Divider(height: 1, indent: 16, endIndent: 16),
                         ListTile(
                           leading: const Icon(Icons.email_outlined),
-                          title: const Text('E-mail'),
-                          subtitle: Text(profile?.email ?? 'Non renseign\u00e9'),
-                          trailing: const Icon(Icons.edit_outlined, size: 20),
-                          onTap: () => _editProfileField(
-                            title: 'Adresse e-mail',
-                            initialValue: profile?.email ?? '',
-                            keyboardType: TextInputType.emailAddress,
-                            onSave: (value) => ref
-                                .read(settingsProvider.notifier)
-                                .saveProfile(email: value),
+                          title: const Text('E-mail de connexion'),
+                          subtitle: Text(
+                            ref.watch(currentUserProvider)?.email ??
+                                profile?.email ??
+                                'Non renseign\u00e9',
                           ),
                         ),
                         const Divider(height: 1, indent: 16, endIndent: 16),
@@ -169,6 +319,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                 .read(settingsProvider.notifier)
                                 .saveProfile(phone: value),
                           ),
+                        ),
+                        const Divider(height: 1, indent: 16, endIndent: 16),
+                        ListTile(
+                          leading: const Icon(Icons.lock_outlined),
+                          title: const Text('Mot de passe'),
+                          subtitle: const Text('••••••••'),
+                          trailing: const Icon(Icons.edit_outlined, size: 20),
+                          onTap: _changePassword,
                         ),
                       ],
                     ),
@@ -187,21 +345,72 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       borderRadius: BorderRadius.circular(12),
                       side: BorderSide(color: theme.colorScheme.outlineVariant),
                     ),
-                    child: ListTile(
-                      leading: CircleAvatar(
-                        backgroundColor: theme.colorScheme.primaryContainer,
-                        child: Text(
-                          (company?.name ?? 'E').substring(0, 1).toUpperCase(),
-                          style: TextStyle(
-                            color: theme.colorScheme.onPrimaryContainer,
-                            fontWeight: FontWeight.bold,
+                    child: Column(
+                      children: [
+                        ListTile(
+                          leading: CircleAvatar(
+                            backgroundColor: theme.colorScheme.primaryContainer,
+                            child: Text(
+                              (company?.name ?? 'E')
+                                  .substring(0, 1)
+                                  .toUpperCase(),
+                              style: TextStyle(
+                                color: theme.colorScheme.onPrimaryContainer,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
                           ),
+                          title: Text(company?.name ?? 'Mon entreprise'),
+                          subtitle: Text(
+                              company?.email ?? 'Configurer l\'entreprise'),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => context.push(AppRoutes.companySettings),
                         ),
-                      ),
-                      title: Text(company?.name ?? 'Mon entreprise'),
-                      subtitle: Text(company?.email ?? 'Configurer l\'entreprise'),
+                        const Divider(height: 1, indent: 16, endIndent: 16),
+                        ListTile(
+                          leading: const Icon(Icons.swap_horiz_outlined),
+                          title: const Text('Mes entreprises'),
+                          subtitle: Text(
+                            settings.myCompanies.length > 1
+                                ? '${settings.myCompanies.length} entreprises — changer ou en créer'
+                                : 'Changer d\'entreprise ou en créer une autre',
+                          ),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: _showCompanySwitcher,
+                        ),
+                        const Divider(height: 1, indent: 16, endIndent: 16),
+                        ListTile(
+                          leading: const Icon(Icons.group_outlined),
+                          title: const Text('Collaborateurs'),
+                          subtitle:
+                              const Text('Inviter et gérer votre équipe'),
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => context.push(AppRoutes.collaborators),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  const SizedBox(height: 24),
+
+                  // ── Données & comptabilité ──────────────────────────────────
+                  _SectionHeader(
+                    icon: Icons.table_chart_outlined,
+                    title: 'Données & comptabilité',
+                  ),
+                  Card(
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      side: BorderSide(color: theme.colorScheme.outlineVariant),
+                    ),
+                    child: ListTile(
+                      leading: const Icon(Icons.download_outlined),
+                      title: const Text('Export comptable (CSV)'),
+                      subtitle:
+                          const Text('Factures, paiements et clients en CSV'),
                       trailing: const Icon(Icons.chevron_right),
-                      onTap: () => context.push(AppRoutes.companySettings),
+                      onTap: () => context.push(AppRoutes.export),
                     ),
                   ),
 
@@ -238,6 +447,33 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                           ),
                         ),
                       ],
+                    ),
+                  ),
+
+                  const SizedBox(height: 24),
+
+                  // ── Apparence Section ─────────────────────────────────────
+                  _SectionHeader(
+                    icon: Icons.palette_outlined,
+                    title: 'Apparence',
+                  ),
+                  Card(
+                    elevation: 0,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      side: BorderSide(color: theme.colorScheme.outlineVariant),
+                    ),
+                    child: SwitchListTile(
+                      secondary: Icon(
+                        ref.watch(themeProvider) == ThemeMode.dark
+                            ? Icons.dark_mode
+                            : Icons.light_mode,
+                      ),
+                      title: const Text('Mode sombre'),
+                      value: ref.watch(themeProvider) == ThemeMode.dark,
+                      onChanged: (_) {
+                        ref.read(themeProvider.notifier).toggle();
+                      },
                     ),
                   ),
 
@@ -294,6 +530,124 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 ],
               ),
             ),
+    );
+  }
+}
+
+// ── Change Password Dialog ──────────────────────────────────────────────────
+
+class _ChangePasswordDialog extends StatefulWidget {
+  const _ChangePasswordDialog();
+
+  @override
+  State<_ChangePasswordDialog> createState() => _ChangePasswordDialogState();
+}
+
+class _ChangePasswordDialogState extends State<_ChangePasswordDialog> {
+  final _formKey = GlobalKey<FormState>();
+  final _passwordController = TextEditingController();
+  final _confirmController = TextEditingController();
+  bool _obscurePassword = true;
+  bool _obscureConfirm = true;
+
+  @override
+  void dispose() {
+    _passwordController.dispose();
+    _confirmController.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    if (!_formKey.currentState!.validate()) return;
+    Navigator.pop(context, _passwordController.text);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Changer le mot de passe'),
+      content: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextFormField(
+              controller: _passwordController,
+              obscureText: _obscurePassword,
+              autofocus: true,
+              autofillHints: const [AutofillHints.newPassword],
+              textInputAction: TextInputAction.next,
+              decoration: InputDecoration(
+                labelText: 'Nouveau mot de passe',
+                helperText:
+                    'Minimum ${AppConstants.minPasswordLength} caractères',
+                prefixIcon: const Icon(Icons.lock_outlined),
+                border: const OutlineInputBorder(),
+                suffixIcon: IconButton(
+                  icon: Icon(
+                    _obscurePassword
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                  ),
+                  onPressed: () {
+                    setState(() => _obscurePassword = !_obscurePassword);
+                  },
+                ),
+              ),
+              validator: (value) {
+                if (value == null || value.isEmpty) {
+                  return 'Veuillez entrer un mot de passe';
+                }
+                if (value.length < AppConstants.minPasswordLength) {
+                  return 'Minimum ${AppConstants.minPasswordLength} caractères';
+                }
+                return null;
+              },
+            ),
+            const SizedBox(height: 16),
+            TextFormField(
+              controller: _confirmController,
+              obscureText: _obscureConfirm,
+              textInputAction: TextInputAction.done,
+              onFieldSubmitted: (_) => _submit(),
+              decoration: InputDecoration(
+                labelText: 'Confirmer le mot de passe',
+                prefixIcon: const Icon(Icons.lock_outlined),
+                border: const OutlineInputBorder(),
+                suffixIcon: IconButton(
+                  icon: Icon(
+                    _obscureConfirm
+                        ? Icons.visibility_outlined
+                        : Icons.visibility_off_outlined,
+                  ),
+                  onPressed: () {
+                    setState(() => _obscureConfirm = !_obscureConfirm);
+                  },
+                ),
+              ),
+              validator: (value) {
+                if (value == null || value.isEmpty) {
+                  return 'Veuillez confirmer le mot de passe';
+                }
+                if (value != _passwordController.text) {
+                  return 'Les mots de passe ne correspondent pas';
+                }
+                return null;
+              },
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Annuler'),
+        ),
+        FilledButton(
+          onPressed: _submit,
+          child: const Text('Enregistrer'),
+        ),
+      ],
     );
   }
 }

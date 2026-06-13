@@ -5,6 +5,9 @@ import 'package:go_router/go_router.dart';
 import 'package:facturier_pro/core/extensions/date_extensions.dart';
 import 'package:facturier_pro/core/extensions/number_extensions.dart';
 import 'package:facturier_pro/features/quotes/presentation/providers/quotes_provider.dart';
+import 'package:facturier_pro/features/settings/presentation/providers/settings_provider.dart';
+import 'package:facturier_pro/services/pdf/pdf_service.dart';
+import 'package:facturier_pro/services/pdf/pdf_share_service.dart';
 import 'package:facturier_pro/shared/models/quote.dart';
 import 'package:facturier_pro/shared/models/quote_item.dart';
 
@@ -85,6 +88,15 @@ class _QuoteDetailsBody extends ConsumerWidget {
               ],
               if (quote.status == 'sent') ...[
                 const PopupMenuItem(
+                  value: 'edit',
+                  child: ListTile(
+                    leading: Icon(Icons.edit_outlined),
+                    title: Text('Réviser le devis'),
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                  ),
+                ),
+                const PopupMenuItem(
                   value: 'accepted',
                   child: ListTile(
                     leading: Icon(Icons.check_circle_outline),
@@ -114,6 +126,15 @@ class _QuoteDetailsBody extends ConsumerWidget {
                     dense: true,
                   ),
                 ),
+              const PopupMenuItem(
+                value: 'duplicate',
+                child: ListTile(
+                  leading: Icon(Icons.copy_outlined),
+                  title: Text('Dupliquer'),
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                ),
+              ),
               const PopupMenuItem(
                 value: 'pdf',
                 child: ListTile(
@@ -180,7 +201,7 @@ class _QuoteDetailsBody extends ConsumerWidget {
                   _InfoRow(
                     icon: Icons.event_outlined,
                     label: 'Valide jusqu\'au',
-                    value: quote.validityDate.formatLong,
+                    value: quote.validityDate?.formatLong ?? '-',
                   ),
                 ],
               ),
@@ -402,6 +423,23 @@ class _QuoteDetailsBody extends ConsumerWidget {
         }
       case 'convert':
         context.push('/invoices/new?fromQuote=$quoteId');
+      case 'duplicate':
+        final newId = await notifier.duplicateQuote(quote);
+        if (newId != null && context.mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Devis dupliqué.')),
+          );
+          context.pushReplacement('/quotes/$newId');
+        } else if (context.mounted) {
+          final error = ref.read(quotesListProvider).error ??
+              'Échec de la duplication du devis.';
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(error),
+              backgroundColor: Theme.of(context).colorScheme.error,
+            ),
+          );
+        }
       case 'delete':
         final confirmed = await showDialog<bool>(
           context: context,
@@ -431,13 +469,38 @@ class _QuoteDetailsBody extends ConsumerWidget {
           }
         }
       case 'pdf':
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Export PDF en cours de developpement')),
-        );
+        try {
+          final company = ref.read(settingsProvider).company;
+          if (company == null) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Veuillez d\'abord configurer votre entreprise dans Paramètres.')),
+            );
+            return;
+          }
+          final pdfBytes = await PdfService().generateQuotePdf(quote, company);
+          final fileName = '${quote.quoteNumber}.pdf';
+          await PdfShareService().sharePdf(pdfBytes, fileName);
+        } catch (e) {
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Erreur PDF: $e')),
+            );
+          }
+        }
       case 'share':
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Partage en cours de developpement')),
-        );
+        try {
+          final company = ref.read(settingsProvider).company;
+          if (company == null) return;
+          final pdfBytes = await PdfService().generateQuotePdf(quote, company);
+          final fileName = '${quote.quoteNumber}.pdf';
+          await PdfShareService().sharePdf(pdfBytes, fileName);
+        } catch (e) {
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Erreur partage: $e')),
+            );
+          }
+        }
     }
   }
 }
@@ -505,7 +568,7 @@ class _LineItemRow extends StatelessWidget {
                 Text(
                   '${item.quantity.formatQuantity()} x ${item.unitPrice.formatCurrency()}'
                   '${item.discountPercent > 0 ? ' (-${item.discountPercent.formatPercent()})' : ''}'
-                  '${item.taxRate > 0 ? ' TVA ${item.taxRate.formatPercent()}' : ''}',
+                  '${item.taxRate > 0 ? ' Taxe ${item.taxRate.formatPercent()}' : ''}',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),

@@ -8,56 +8,37 @@ class SupabaseConstants {
   static const String profilesTable = 'profiles';
 
   // ── Business ──────────────────────────────────────────────────────────
-  static const String businessesTable = 'businesses';
-  static const String businessSettingsTable = 'business_settings';
+  static const String companiesTable = 'companies';
+  static const String businessesTable = 'companies'; // alias
 
   // ── Clients ───────────────────────────────────────────────────────────
   static const String clientsTable = 'clients';
-  static const String clientAddressesTable = 'client_addresses';
-  static const String clientContactsTable = 'client_contacts';
 
   // ── Catalogue ─────────────────────────────────────────────────────────
-  static const String categoriesTable = 'categories';
-  static const String productsTable = 'products';
-  static const String servicesTable = 'services';
   static const String catalogItemsTable = 'catalog_items';
 
   // ── Documents ─────────────────────────────────────────────────────────
   static const String invoicesTable = 'invoices';
-  static const String invoiceLinesTable = 'invoice_lines';
+  static const String invoiceItemsTable = 'invoice_items';
+  static const String invoiceLinesTable = 'invoice_items'; // alias
   static const String quotesTable = 'quotes';
-  static const String quoteLinesTable = 'quote_lines';
-  static const String creditNotesTable = 'credit_notes';
-  static const String creditNoteLinesTable = 'credit_note_lines';
-  static const String deliveryNotesTable = 'delivery_notes';
-  static const String deliveryNoteLinesTable = 'delivery_note_lines';
-  static const String purchaseOrdersTable = 'purchase_orders';
-  static const String purchaseOrderLinesTable = 'purchase_order_lines';
+  static const String quoteItemsTable = 'quote_items';
+  static const String quoteLinesTable = 'quote_items'; // alias
 
   // ── Payments ──────────────────────────────────────────────────────────
   static const String paymentsTable = 'payments';
-  static const String paymentMethodsTable = 'payment_methods';
 
-  // ── Numbering ─────────────────────────────────────────────────────────
-  static const String numberSequencesTable = 'number_sequences';
+  // ── Reminders ─────────────────────────────────────────────────────────
+  static const String remindersTable = 'reminders';
 
-  // ── Attachments ───────────────────────────────────────────────────────
-  static const String attachmentsTable = 'attachments';
-
-  // ── Activity / Audit ──────────────────────────────────────────────────
-  static const String activityLogsTable = 'activity_logs';
+  // ── Audit ─────────────────────────────────────────────────────────────
+  static const String auditLogsTable = 'audit_logs';
+  static const String activityLogsTable = 'audit_logs'; // alias
 
   // ── Storage Buckets ───────────────────────────────────────────────────
-  static const String logosBucket = 'logos';
-  static const String attachmentsBucket = 'attachments';
-  static const String exportsBucket = 'exports';
-  static const String signaturesBucket = 'signatures';
+  static const String companyAssetsBucket = 'company-assets';
 
   // ── RPC Functions ─────────────────────────────────────────────────────
-  static const String rpcNextInvoiceNumber = 'next_invoice_number';
-  static const String rpcNextQuoteNumber = 'next_quote_number';
-  static const String rpcDashboardStats = 'get_dashboard_stats';
-  static const String rpcRevenueByMonth = 'get_revenue_by_month';
-  static const String rpcOutstandingInvoices = 'get_outstanding_invoices';
-  static const String rpcClientBalance = 'get_client_balance';
+  static const String rpcGenerateInvoiceNumber = 'generate_invoice_number';
+  static const String rpcGenerateQuoteNumber = 'generate_quote_number';
 }

@@ -1,4 +1,4 @@
-/// Custom exception classes for Facturier Pro.
+/// Custom exception classes for Paynala Facture.
 library;
 
 /// Base exception class for the application.

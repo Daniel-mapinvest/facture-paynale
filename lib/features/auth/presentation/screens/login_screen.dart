@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:facturier_pro/core/constants/app_constants.dart';
 import 'package:facturier_pro/features/auth/presentation/providers/auth_provider.dart';
 import 'package:facturier_pro/routing/app_router.dart';
+import 'package:facturier_pro/theme/app_colors.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -75,12 +76,29 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                   children: [
                     // ── Logo / Branding ──────────────────────────
                     const SizedBox(height: 32),
-                    Icon(
-                      Icons.receipt_long_rounded,
-                      size: 72,
-                      color: colorScheme.primary,
+                    Center(
+                      child: Container(
+                        width: 72,
+                        height: 72,
+                        decoration: BoxDecoration(
+                          gradient: AppColors.brandGradient,
+                          borderRadius: BorderRadius.circular(20),
+                          boxShadow: [
+                            BoxShadow(
+                              color: AppColors.primary.withValues(alpha: 0.3),
+                              blurRadius: 16,
+                              offset: const Offset(0, 6),
+                            ),
+                          ],
+                        ),
+                        child: const Icon(
+                          Icons.receipt_long_rounded,
+                          size: 40,
+                          color: Colors.white,
+                        ),
+                      ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 20),
                     Text(
                       AppConstants.appName,
                       textAlign: TextAlign.center,

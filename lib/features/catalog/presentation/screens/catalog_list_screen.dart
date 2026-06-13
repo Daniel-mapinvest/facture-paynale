@@ -341,7 +341,7 @@ class _CatalogItemCard extends StatelessWidget {
                   ),
                   if (item.defaultTaxRate != null && item.defaultTaxRate! > 0)
                     Text(
-                      'TVA ${item.defaultTaxRate!.formatPercent()}',
+                      'Taxe ${item.defaultTaxRate!.formatPercent()}',
                       style: theme.textTheme.labelSmall?.copyWith(
                         color: colorScheme.onSurfaceVariant,
                       ),

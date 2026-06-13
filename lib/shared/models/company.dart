@@ -1,42 +1,68 @@
 class Company {
   final String id;
-  final String ownerId;
   final String name;
   final String? logoUrl;
-  final String? phone;
   final String? email;
+  final String? phone;
   final String? address;
   final String? city;
   final String? country;
-  final String currencyCode;
-  final String? taxName;
-  final double taxRate;
+  final String currency;
+  final String? language;
+  final String? timezone;
+  final String? activityType;
+  final String? taxId;
+  final String? tradeRegister;
+  final double defaultTaxRate;
+  final String taxName;
+  final int defaultPaymentTerms;
   final String invoicePrefix;
   final String quotePrefix;
-  final int paymentTermsDays;
-  final String? mobileMoneyDetails;
-  final String? bankDetails;
+  final int invoiceNextNumber;
+  final int quoteNextNumber;
+  final String? bankName;
+  final String? bankAccountName;
+  final String? bankAccountNumber;
+  final String? bankIban;
+  final String? mobileMoneyNumber;
+  final String? mobileMoneyProvider;
+  final String? signatureUrl;
+  final String? stampUrl;
+  final String? paymentInstructions;
   final DateTime createdAt;
   final DateTime updatedAt;
 
   const Company({
     required this.id,
-    required this.ownerId,
     required this.name,
     this.logoUrl,
-    this.phone,
     this.email,
+    this.phone,
     this.address,
     this.city,
     this.country,
-    this.currencyCode = 'XAF',
-    this.taxName,
-    this.taxRate = 0,
+    this.currency = 'XAF',
+    this.language,
+    this.timezone,
+    this.activityType,
+    this.taxId,
+    this.tradeRegister,
+    this.defaultTaxRate = 0,
+    this.taxName = 'TVA',
+    this.defaultPaymentTerms = 7,
     this.invoicePrefix = 'FAC',
     this.quotePrefix = 'DEV',
-    this.paymentTermsDays = 7,
-    this.mobileMoneyDetails,
-    this.bankDetails,
+    this.invoiceNextNumber = 1,
+    this.quoteNextNumber = 1,
+    this.bankName,
+    this.bankAccountName,
+    this.bankAccountNumber,
+    this.bankIban,
+    this.mobileMoneyNumber,
+    this.mobileMoneyProvider,
+    this.signatureUrl,
+    this.stampUrl,
+    this.paymentInstructions,
     required this.createdAt,
     required this.updatedAt,
   });
@@ -44,22 +70,35 @@ class Company {
   factory Company.fromJson(Map<String, dynamic> json) {
     return Company(
       id: json['id'] as String,
-      ownerId: json['owner_id'] as String,
       name: json['name'] as String,
       logoUrl: json['logo_url'] as String?,
-      phone: json['phone'] as String?,
       email: json['email'] as String?,
+      phone: json['phone'] as String?,
       address: json['address'] as String?,
       city: json['city'] as String?,
       country: json['country'] as String?,
-      currencyCode: json['currency_code'] as String? ?? 'XAF',
-      taxName: json['tax_name'] as String?,
-      taxRate: (json['tax_rate'] as num?)?.toDouble() ?? 0,
+      currency: json['currency'] as String? ?? 'XAF',
+      language: json['language'] as String?,
+      timezone: json['timezone'] as String?,
+      activityType: json['activity_type'] as String?,
+      taxId: json['tax_id'] as String?,
+      tradeRegister: json['trade_register'] as String?,
+      defaultTaxRate: (json['default_tax_rate'] as num?)?.toDouble() ?? 0,
+      taxName: json['tax_name'] as String? ?? 'TVA',
+      defaultPaymentTerms: json['default_payment_terms'] as int? ?? 7,
       invoicePrefix: json['invoice_prefix'] as String? ?? 'FAC',
       quotePrefix: json['quote_prefix'] as String? ?? 'DEV',
-      paymentTermsDays: json['payment_terms_days'] as int? ?? 7,
-      mobileMoneyDetails: json['mobile_money_details'] as String?,
-      bankDetails: json['bank_details'] as String?,
+      invoiceNextNumber: json['invoice_next_number'] as int? ?? 1,
+      quoteNextNumber: json['quote_next_number'] as int? ?? 1,
+      bankName: json['bank_name'] as String?,
+      bankAccountName: json['bank_account_name'] as String?,
+      bankAccountNumber: json['bank_account_number'] as String?,
+      bankIban: json['bank_iban'] as String?,
+      mobileMoneyNumber: json['mobile_money_number'] as String?,
+      mobileMoneyProvider: json['mobile_money_provider'] as String?,
+      signatureUrl: json['signature_url'] as String?,
+      stampUrl: json['stamp_url'] as String?,
+      paymentInstructions: json['payment_instructions'] as String?,
       createdAt: DateTime.parse(json['created_at'] as String),
       updatedAt: DateTime.parse(json['updated_at'] as String),
     );
@@ -68,22 +107,35 @@ class Company {
   Map<String, dynamic> toJson() {
     return {
       'id': id,
-      'owner_id': ownerId,
       'name': name,
       'logo_url': logoUrl,
-      'phone': phone,
       'email': email,
+      'phone': phone,
       'address': address,
       'city': city,
       'country': country,
-      'currency_code': currencyCode,
+      'currency': currency,
+      'language': language,
+      'timezone': timezone,
+      'activity_type': activityType,
+      'tax_id': taxId,
+      'trade_register': tradeRegister,
+      'default_tax_rate': defaultTaxRate,
       'tax_name': taxName,
-      'tax_rate': taxRate,
+      'default_payment_terms': defaultPaymentTerms,
       'invoice_prefix': invoicePrefix,
       'quote_prefix': quotePrefix,
-      'payment_terms_days': paymentTermsDays,
-      'mobile_money_details': mobileMoneyDetails,
-      'bank_details': bankDetails,
+      'invoice_next_number': invoiceNextNumber,
+      'quote_next_number': quoteNextNumber,
+      'bank_name': bankName,
+      'bank_account_name': bankAccountName,
+      'bank_account_number': bankAccountNumber,
+      'bank_iban': bankIban,
+      'mobile_money_number': mobileMoneyNumber,
+      'mobile_money_provider': mobileMoneyProvider,
+      'signature_url': signatureUrl,
+      'stamp_url': stampUrl,
+      'payment_instructions': paymentInstructions,
       'created_at': createdAt.toIso8601String(),
       'updated_at': updatedAt.toIso8601String(),
     };
@@ -91,43 +143,69 @@ class Company {
 
   Company copyWith({
     String? id,
-    String? ownerId,
     String? name,
     String? logoUrl,
-    String? phone,
     String? email,
+    String? phone,
     String? address,
     String? city,
     String? country,
-    String? currencyCode,
+    String? currency,
+    String? language,
+    String? timezone,
+    String? activityType,
+    String? taxId,
+    String? tradeRegister,
+    double? defaultTaxRate,
     String? taxName,
-    double? taxRate,
+    int? defaultPaymentTerms,
     String? invoicePrefix,
     String? quotePrefix,
-    int? paymentTermsDays,
-    String? mobileMoneyDetails,
-    String? bankDetails,
+    int? invoiceNextNumber,
+    int? quoteNextNumber,
+    String? bankName,
+    String? bankAccountName,
+    String? bankAccountNumber,
+    String? bankIban,
+    String? mobileMoneyNumber,
+    String? mobileMoneyProvider,
+    String? signatureUrl,
+    String? stampUrl,
+    String? paymentInstructions,
     DateTime? createdAt,
     DateTime? updatedAt,
   }) {
     return Company(
       id: id ?? this.id,
-      ownerId: ownerId ?? this.ownerId,
       name: name ?? this.name,
       logoUrl: logoUrl ?? this.logoUrl,
-      phone: phone ?? this.phone,
       email: email ?? this.email,
+      phone: phone ?? this.phone,
       address: address ?? this.address,
       city: city ?? this.city,
       country: country ?? this.country,
-      currencyCode: currencyCode ?? this.currencyCode,
+      currency: currency ?? this.currency,
+      language: language ?? this.language,
+      timezone: timezone ?? this.timezone,
+      activityType: activityType ?? this.activityType,
+      taxId: taxId ?? this.taxId,
+      tradeRegister: tradeRegister ?? this.tradeRegister,
+      defaultTaxRate: defaultTaxRate ?? this.defaultTaxRate,
       taxName: taxName ?? this.taxName,
-      taxRate: taxRate ?? this.taxRate,
+      defaultPaymentTerms: defaultPaymentTerms ?? this.defaultPaymentTerms,
       invoicePrefix: invoicePrefix ?? this.invoicePrefix,
       quotePrefix: quotePrefix ?? this.quotePrefix,
-      paymentTermsDays: paymentTermsDays ?? this.paymentTermsDays,
-      mobileMoneyDetails: mobileMoneyDetails ?? this.mobileMoneyDetails,
-      bankDetails: bankDetails ?? this.bankDetails,
+      invoiceNextNumber: invoiceNextNumber ?? this.invoiceNextNumber,
+      quoteNextNumber: quoteNextNumber ?? this.quoteNextNumber,
+      bankName: bankName ?? this.bankName,
+      bankAccountName: bankAccountName ?? this.bankAccountName,
+      bankAccountNumber: bankAccountNumber ?? this.bankAccountNumber,
+      bankIban: bankIban ?? this.bankIban,
+      mobileMoneyNumber: mobileMoneyNumber ?? this.mobileMoneyNumber,
+      mobileMoneyProvider: mobileMoneyProvider ?? this.mobileMoneyProvider,
+      signatureUrl: signatureUrl ?? this.signatureUrl,
+      stampUrl: stampUrl ?? this.stampUrl,
+      paymentInstructions: paymentInstructions ?? this.paymentInstructions,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
     );
@@ -135,7 +213,7 @@ class Company {
 
   @override
   String toString() {
-    return 'Company(id: $id, name: $name, email: $email, currencyCode: $currencyCode)';
+    return 'Company(id: $id, name: $name, email: $email, currency: $currency)';
   }
 
   @override
@@ -143,22 +221,35 @@ class Company {
     if (identical(this, other)) return true;
     return other is Company &&
         other.id == id &&
-        other.ownerId == ownerId &&
         other.name == name &&
         other.logoUrl == logoUrl &&
-        other.phone == phone &&
         other.email == email &&
+        other.phone == phone &&
         other.address == address &&
         other.city == city &&
         other.country == country &&
-        other.currencyCode == currencyCode &&
+        other.currency == currency &&
+        other.language == language &&
+        other.timezone == timezone &&
+        other.activityType == activityType &&
+        other.taxId == taxId &&
+        other.tradeRegister == tradeRegister &&
+        other.defaultTaxRate == defaultTaxRate &&
         other.taxName == taxName &&
-        other.taxRate == taxRate &&
+        other.defaultPaymentTerms == defaultPaymentTerms &&
         other.invoicePrefix == invoicePrefix &&
         other.quotePrefix == quotePrefix &&
-        other.paymentTermsDays == paymentTermsDays &&
-        other.mobileMoneyDetails == mobileMoneyDetails &&
-        other.bankDetails == bankDetails &&
+        other.invoiceNextNumber == invoiceNextNumber &&
+        other.quoteNextNumber == quoteNextNumber &&
+        other.bankName == bankName &&
+        other.bankAccountName == bankAccountName &&
+        other.bankAccountNumber == bankAccountNumber &&
+        other.bankIban == bankIban &&
+        other.mobileMoneyNumber == mobileMoneyNumber &&
+        other.mobileMoneyProvider == mobileMoneyProvider &&
+        other.signatureUrl == signatureUrl &&
+        other.stampUrl == stampUrl &&
+        other.paymentInstructions == paymentInstructions &&
         other.createdAt == createdAt &&
         other.updatedAt == updatedAt;
   }
@@ -167,22 +258,35 @@ class Company {
   int get hashCode {
     return Object.hashAll([
       id,
-      ownerId,
       name,
       logoUrl,
-      phone,
       email,
+      phone,
       address,
       city,
       country,
-      currencyCode,
+      currency,
+      language,
+      timezone,
+      activityType,
+      taxId,
+      tradeRegister,
+      defaultTaxRate,
       taxName,
-      taxRate,
+      defaultPaymentTerms,
       invoicePrefix,
       quotePrefix,
-      paymentTermsDays,
-      mobileMoneyDetails,
-      bankDetails,
+      invoiceNextNumber,
+      quoteNextNumber,
+      bankName,
+      bankAccountName,
+      bankAccountNumber,
+      bankIban,
+      mobileMoneyNumber,
+      mobileMoneyProvider,
+      signatureUrl,
+      stampUrl,
+      paymentInstructions,
       createdAt,
       updatedAt,
     ]);

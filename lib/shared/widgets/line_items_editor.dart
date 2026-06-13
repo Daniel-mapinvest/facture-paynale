@@ -351,7 +351,7 @@ class _LineItemCard extends StatelessWidget {
                   child: TextFormField(
                     controller: item.taxRateController,
                     decoration: const InputDecoration(
-                      labelText: 'TVA (%)',
+                      labelText: 'Taxe (%)',
                       suffixText: '%',
                       border: OutlineInputBorder(),
                       isDense: true,
@@ -415,7 +415,7 @@ class _LineItemCard extends StatelessWidget {
                       ),
                       if (totals.taxAmount > 0)
                         Text(
-                          'TVA : ${totals.taxAmount.formatCurrency()}',
+                          'Taxe : ${totals.taxAmount.formatCurrency()}',
                           style: theme.textTheme.bodySmall?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant,
                           ),
@@ -551,7 +551,7 @@ class _CatalogPickerDialogState extends State<_CatalogPickerDialog> {
                             overflow: TextOverflow.ellipsis,
                           ),
                           subtitle: Text(
-                            '${item.unitPrice.formatCurrency()} - TVA ${(item.defaultTaxRate ?? 0).formatPercent()}',
+                            '${item.unitPrice.formatCurrency()} - Taxe ${(item.defaultTaxRate ?? 0).formatPercent()}',
                             style: theme.textTheme.bodySmall,
                           ),
                           trailing: item.sku != null

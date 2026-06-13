@@ -34,6 +34,7 @@ class _CompanySetupScreenState extends ConsumerState<CompanySetupScreen> {
   final _taxRateCtrl = TextEditingController(
     text: AppConstants.defaultTaxRate.toString(),
   );
+  final _taxNameCtrl = TextEditingController(text: 'TVA');
   final _invoicePrefixCtrl = TextEditingController(
     text: AppConstants.defaultInvoicePrefix,
   );
@@ -64,6 +65,7 @@ class _CompanySetupScreenState extends ConsumerState<CompanySetupScreen> {
     _taxIdCtrl.dispose();
     _tradeRegCtrl.dispose();
     _taxRateCtrl.dispose();
+    _taxNameCtrl.dispose();
     _invoicePrefixCtrl.dispose();
     _quotePrefixCtrl.dispose();
     _bankNameCtrl.dispose();
@@ -89,6 +91,7 @@ class _CompanySetupScreenState extends ConsumerState<CompanySetupScreen> {
     notifier.updateDefaultTaxRate(
       double.tryParse(_taxRateCtrl.text) ?? AppConstants.defaultTaxRate,
     );
+    notifier.updateTaxName(_taxNameCtrl.text);
     notifier.updateInvoicePrefix(_invoicePrefixCtrl.text);
     notifier.updateQuotePrefix(_quotePrefixCtrl.text);
     notifier.updateCurrency(_selectedCurrency);
@@ -395,13 +398,25 @@ class _CompanySetupScreenState extends ConsumerState<CompanySetupScreen> {
           ),
           const SizedBox(height: 16),
           TextFormField(
+            controller: _taxNameCtrl,
+            textCapitalization: TextCapitalization.characters,
+            decoration: const InputDecoration(
+              labelText: 'Libellé de la taxe',
+              hintText: 'TVA, IGS, GST…',
+              helperText: 'La taxe applicable dans votre pays',
+              prefixIcon: Icon(Icons.label_outlined),
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 16),
+          TextFormField(
             controller: _taxRateCtrl,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             inputFormatters: [
               FilteringTextInputFormatter.allow(RegExp(r'[\d.,]')),
             ],
             decoration: const InputDecoration(
-              labelText: 'Taux de TVA par défaut (%)',
+              labelText: 'Taux de taxe par défaut (%)',
               prefixIcon: Icon(Icons.percent),
               border: OutlineInputBorder(),
             ),

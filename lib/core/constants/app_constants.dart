@@ -1,19 +1,19 @@
-/// App-wide constants for Facturier Pro.
+/// App-wide constants for Paynala Facture.
 library;
 
 class AppConstants {
   AppConstants._();
 
   // ── App Info ──────────────────────────────────────────────────────────
-  static const String appName = 'Facturier Pro';
+  static const String appName = 'Paynala Facture';
   static const String appVersion = '1.0.0';
   static const String appBuildNumber = '1';
-  static const String appPackage = 'com.facturierpro.app';
+  static const String appPackage = 'com.paynala.facture';
 
   // ── Supabase ────────────────────────────────────────────────────────
-  static const String supabaseUrl = 'https://kwoldjrfwgmmpgtjrtet.supabase.co';
+  static const String supabaseUrl = 'https://utntpfgomblvurgdeqxn.supabase.co';
   static const String supabaseAnonKey =
-      'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imt3b2xkanJmd2dtbXBndGpydGV0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQ2OTU4NDQsImV4cCI6MjA5MDI3MTg0NH0.O9kNfW13iYACZCJeGWxgh0uWOcJnz-F2ZYsnt_GL47w';
+      'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InV0bnRwZmdvbWJsdnVyZ2RlcXhuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzY5NDgyOTEsImV4cCI6MjA5MjUyNDI5MX0.OfgTv2SCG2OB0avlrAu7Hzx6e8UCMIQE782iPwKOlek';
 
   // ── Currency ──────────────────────────────────────────────────────────
   static const String defaultCurrency = 'XAF';

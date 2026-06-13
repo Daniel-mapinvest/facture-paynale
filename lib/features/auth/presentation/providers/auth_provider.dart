@@ -1,6 +1,19 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+// ── Sign Up Result ─────────────────────────────────────────────────────────
+
+enum SignUpResult {
+  /// Compte créé et session ouverte (confirmation email désactivée).
+  success,
+
+  /// Compte créé mais l'utilisateur doit confirmer son email avant
+  /// de pouvoir se connecter (pas de session retournée par Supabase).
+  needsEmailConfirmation,
+
+  failure,
+}
+
 // ── State ──────────────────────────────────────────────────────────────────
 
 class AuthState {
@@ -67,7 +80,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
   // ── Sign Up ──────────────────────────────────────────────────────────────
 
-  Future<bool> signUp({
+  Future<SignUpResult> signUp({
     required String email,
     required String password,
     required String fullName,
@@ -79,20 +92,25 @@ class AuthNotifier extends StateNotifier<AuthState> {
         password: password,
         data: {'full_name': fullName},
       );
+      if (response.session == null) {
+        // Pas de session : Supabase attend la confirmation de l'email.
+        state = state.copyWith(isLoading: false, clearUser: true);
+        return SignUpResult.needsEmailConfirmation;
+      }
       state = state.copyWith(isLoading: false, user: response.user);
-      return true;
+      return SignUpResult.success;
     } on AuthException catch (e) {
       state = state.copyWith(
         isLoading: false,
         error: _translateAuthError(e),
       );
-      return false;
+      return SignUpResult.failure;
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
         error: 'Une erreur inattendue est survenue. Veuillez réessayer.',
       );
-      return false;
+      return SignUpResult.failure;
     }
   }
 
@@ -134,6 +152,33 @@ class AuthNotifier extends StateNotifier<AuthState> {
     }
   }
 
+  // ── Update Password ──────────────────────────────────────────────────────
+  // Utilisé après le clic sur le lien "mot de passe oublié" : l'utilisateur
+  // arrive avec une session de récupération et définit son nouveau mot de passe.
+
+  Future<bool> updatePassword(String newPassword) async {
+    state = state.copyWith(isLoading: true, clearError: true);
+    try {
+      final response = await _client.auth.updateUser(
+        UserAttributes(password: newPassword),
+      );
+      state = state.copyWith(isLoading: false, user: response.user);
+      return true;
+    } on AuthException catch (e) {
+      state = state.copyWith(
+        isLoading: false,
+        error: _translateAuthError(e),
+      );
+      return false;
+    } catch (e) {
+      state = state.copyWith(
+        isLoading: false,
+        error: 'Une erreur inattendue est survenue. Veuillez réessayer.',
+      );
+      return false;
+    }
+  }
+
   // ── Clear Error ──────────────────────────────────────────────────────────
 
   void clearError() {
@@ -159,6 +204,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
     if (message.contains('email rate limit') ||
         message.contains('rate limit')) {
       return 'Trop de tentatives. Veuillez patienter quelques minutes.';
+    }
+    if (message.contains('different') && message.contains('password')) {
+      return 'Le nouveau mot de passe doit être différent de l\'ancien.';
     }
     if (message.contains('password') && message.contains('weak')) {
       return 'Le mot de passe est trop faible. Utilisez au moins 8 caractères.';

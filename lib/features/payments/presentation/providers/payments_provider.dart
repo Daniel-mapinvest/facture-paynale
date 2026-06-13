@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:facturier_pro/core/constants/supabase_constants.dart';
+import 'package:facturier_pro/core/errors/error_translator.dart';
 import 'package:facturier_pro/shared/models/invoice.dart';
 import 'package:facturier_pro/shared/models/payment.dart';
 
@@ -51,13 +52,24 @@ class PaymentsNotifier extends StateNotifier<PaymentsState> {
   }) async {
     state = state.copyWith(isLoading: true, clearError: true);
     try {
+      // company_id est obligatoire (NOT NULL + policy RLS) : on le récupère
+      // depuis le profil de l'utilisateur connecté.
+      final userId = _supabase.auth.currentUser!.id;
+      final profile = await _supabase
+          .from(SupabaseConstants.profilesTable)
+          .select('company_id')
+          .eq('id', userId)
+          .single();
+
       final data = {
         'invoice_id': invoiceId,
+        'company_id': profile['company_id'],
         'amount': amount,
-        'method': method,
+        'payment_method': method,
         'payment_date': paymentDate.toIso8601String().split('T').first,
         'reference': reference,
         'notes': notes,
+        'created_by': userId,
       };
 
       final response = await _supabase
@@ -75,7 +87,7 @@ class PaymentsNotifier extends StateNotifier<PaymentsState> {
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
-        error: 'Impossible d\'enregistrer le paiement. Veuillez r\u00e9essayer.',
+        error: friendlyError(e, 'enregistrer le paiement'),
       );
       return null;
     }
@@ -99,7 +111,7 @@ class PaymentsNotifier extends StateNotifier<PaymentsState> {
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
-        error: 'Impossible de charger les paiements. Veuillez r\u00e9essayer.',
+        error: friendlyError(e, 'charger les paiements'),
       );
     }
   }

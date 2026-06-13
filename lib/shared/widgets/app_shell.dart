@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../routing/app_router.dart';
+import '../../theme/app_colors.dart';
 
 /// Responsive application shell with adaptive navigation.
 ///
@@ -124,6 +125,22 @@ class AppShell extends StatelessWidget {
                     context.push(AppRoutes.invoiceNew);
                   },
                 ),
+                _QuickCreateTile(
+                  icon: Icons.local_shipping_outlined,
+                  label: 'Nouveau bon de livraison',
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    context.push('${AppRoutes.deliveryNotes}/new');
+                  },
+                ),
+                _QuickCreateTile(
+                  icon: Icons.shopping_cart_outlined,
+                  label: 'Nouveau bon de commande',
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    context.push('${AppRoutes.purchaseOrders}/new');
+                  },
+                ),
               ],
             ),
           ),
@@ -198,27 +215,33 @@ class _WideLayout extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       child: Row(
                         children: [
-                          Icon(
-                            Icons.receipt_long,
-                            color: theme.colorScheme.primary,
-                            size: 28,
-                          ),
+                          const _BrandMark(),
                           const SizedBox(width: 12),
-                          Text(
-                            'Facturier Pro',
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.bold,
-                              color: theme.colorScheme.primary,
+                          RichText(
+                            text: TextSpan(
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.bold,
+                              ),
+                              children: [
+                                TextSpan(
+                                  text: 'Paynala',
+                                  style: TextStyle(
+                                    color: theme.colorScheme.primary,
+                                  ),
+                                ),
+                                TextSpan(
+                                  text: ' Facture',
+                                  style: TextStyle(
+                                    color: theme.colorScheme.onSurface,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ],
                       ),
                     )
-                  : Icon(
-                      Icons.receipt_long,
-                      color: theme.colorScheme.primary,
-                      size: 28,
-                    ),
+                  : const _BrandMark(),
             ),
             destinations: destinations
                 .map(
@@ -281,6 +304,25 @@ class _NarrowLayout extends StatelessWidget {
             )
             .toList(),
       ),
+    );
+  }
+}
+
+// ── Brand mark (gradient Paynala) ──────────────────────────────────────────
+
+class _BrandMark extends StatelessWidget {
+  const _BrandMark();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 36,
+      height: 36,
+      decoration: BoxDecoration(
+        gradient: AppColors.brandGradient,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: const Icon(Icons.receipt_long, color: Colors.white, size: 22),
     );
   }
 }

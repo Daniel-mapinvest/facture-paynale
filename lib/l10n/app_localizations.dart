@@ -1,4 +1,4 @@
-/// Static French localization strings for Facturier Pro.
+/// Static French localization strings for Paynala Facture.
 ///
 /// Simple string map approach for a single-locale app.
 /// All UI-visible text lives here.
@@ -8,7 +8,7 @@ class S {
   S._();
 
   // ── App ───────────────────────────────────────────────────────────────
-  static const String appName = 'Facturier Pro';
+  static const String appName = 'Paynala Facture';
   static const String appTagline = 'Facturation simplifi\u00E9e pour professionnels';
 
   // ── Generic ───────────────────────────────────────────────────────────

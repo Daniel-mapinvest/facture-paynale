@@ -1,5 +1,5 @@
 name: facturier_pro
-description: Application professionnelle de facturation pour indépendants et PME.
+description: Paynala Facture — Gestion de devis et factures pour entrepreneurs et PME.
 publish_to: 'none'
 version: 1.0.0+1
 
@@ -74,6 +74,7 @@ dev_dependencies:
   # hive_generator removed: incompatible with freezed ^2.5.8 (source_gen conflict)
   # Use hive_ce_generator or isar as alternative if needed
   mocktail: ^1.0.4
+  flutter_launcher_icons: ^0.14.4
 
 flutter:
   uses-material-design: true

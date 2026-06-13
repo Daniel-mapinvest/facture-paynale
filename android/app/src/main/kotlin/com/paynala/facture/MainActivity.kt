@@ -1,4 +1,4 @@
-package com.facturierpro.facturier_pro
+package com.paynala.facture
 
 import io.flutter.embedding.android.FlutterActivity
 

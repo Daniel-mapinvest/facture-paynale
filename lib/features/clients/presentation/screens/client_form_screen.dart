@@ -172,7 +172,20 @@ class _ClientFormScreenState extends ConsumerState<ClientFormScreen> {
             .select('company_id')
             .eq('id', userId)
             .single();
-        final companyId = profileResponse['company_id'] as String;
+        final companyId = profileResponse['company_id'] as String?;
+        if (companyId == null) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: const Text('Veuillez d\'abord créer votre entreprise dans Paramètres.'),
+                backgroundColor: Theme.of(context).colorScheme.error,
+                behavior: SnackBarBehavior.floating,
+              ),
+            );
+          }
+          setState(() => _isLoading = false);
+          return;
+        }
 
         data['id'] = const Uuid().v4();
         data['company_id'] = companyId;
@@ -195,7 +208,7 @@ class _ClientFormScreenState extends ConsumerState<ClientFormScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: const Text('Une erreur est survenue. Veuillez réessayer.'),
+            content: Text('Erreur: $e'),
             backgroundColor: Theme.of(context).colorScheme.error,
             behavior: SnackBarBehavior.floating,
           ),
@@ -261,7 +274,7 @@ class _ClientFormScreenState extends ConsumerState<ClientFormScreen> {
                               icon: Icon(Icons.person_outlined),
                             ),
                             ButtonSegment(
-                              value: 'business',
+                              value: 'company',
                               label: Text('Entreprise'),
                               icon: Icon(Icons.business_outlined),
                             ),
@@ -284,10 +297,10 @@ class _ClientFormScreenState extends ConsumerState<ClientFormScreen> {
                           textInputAction: TextInputAction.next,
                           textCapitalization: TextCapitalization.words,
                           decoration: InputDecoration(
-                            labelText: _clientType == 'business'
+                            labelText: _clientType == 'company'
                                 ? 'Raison sociale *'
                                 : 'Nom complet *',
-                            hintText: _clientType == 'business'
+                            hintText: _clientType == 'company'
                                 ? 'Ex: SARL Dupont & Fils'
                                 : 'Ex: Jean Dupont',
                             prefixIcon: const Icon(Icons.badge_outlined),
@@ -303,7 +316,7 @@ class _ClientFormScreenState extends ConsumerState<ClientFormScreen> {
                             return null;
                           },
                         ),
-                        if (_clientType == 'business') ...[
+                        if (_clientType == 'company') ...[
                           const SizedBox(height: 16),
                           TextFormField(
                             controller: _contactNameController,

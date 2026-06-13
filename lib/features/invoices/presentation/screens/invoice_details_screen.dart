@@ -8,6 +8,10 @@ import 'package:facturier_pro/features/invoices/presentation/providers/invoices_
 import 'package:facturier_pro/shared/models/invoice.dart';
 import 'package:facturier_pro/shared/models/invoice_item.dart';
 import 'package:facturier_pro/shared/models/payment.dart';
+import 'package:facturier_pro/features/settings/presentation/providers/settings_provider.dart';
+import 'package:facturier_pro/services/pdf/pdf_service.dart';
+import 'package:facturier_pro/services/pdf/pdf_share_service.dart';
+import 'package:facturier_pro/shared/widgets/confirm_dialog.dart';
 
 class InvoiceDetailsScreen extends ConsumerWidget {
   const InvoiceDetailsScreen({super.key, required this.invoiceId});
@@ -59,7 +63,7 @@ class _InvoiceDetailsBody extends ConsumerWidget {
     if (invoice.status == 'paid' || invoice.status == 'cancelled') {
       return false;
     }
-    return invoice.dueDate.isBefore(DateTime.now());
+    return invoice.dueDate?.isBefore(DateTime.now()) ?? false;
   }
 
   @override
@@ -118,6 +122,15 @@ class _InvoiceDetailsBody extends ConsumerWidget {
                   ),
                 ),
               const PopupMenuItem(
+                value: 'duplicate',
+                child: ListTile(
+                  leading: Icon(Icons.copy_outlined),
+                  title: Text('Dupliquer'),
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                ),
+              ),
+              const PopupMenuItem(
                 value: 'pdf',
                 child: ListTile(
                   leading: Icon(Icons.picture_as_pdf_outlined),
@@ -135,18 +148,28 @@ class _InvoiceDetailsBody extends ConsumerWidget {
                   dense: true,
                 ),
               ),
-              if (invoice.status == 'draft')
+              if (invoice.status != 'cancelled' && invoice.status != 'paid')
                 const PopupMenuItem(
                   value: 'cancel',
                   child: ListTile(
                     leading:
-                        Icon(Icons.cancel_outlined, color: Colors.red),
+                        Icon(Icons.cancel_outlined, color: Colors.orange),
                     title: Text('Annuler',
-                        style: TextStyle(color: Colors.red)),
+                        style: TextStyle(color: Colors.orange)),
                     contentPadding: EdgeInsets.zero,
                     dense: true,
                   ),
                 ),
+              const PopupMenuItem(
+                value: 'delete',
+                child: ListTile(
+                  leading: Icon(Icons.delete_outline, color: Colors.red),
+                  title: Text('Supprimer',
+                      style: TextStyle(color: Colors.red)),
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                ),
+              ),
             ],
           ),
         ],
@@ -187,7 +210,7 @@ class _InvoiceDetailsBody extends ConsumerWidget {
                   _InfoRow(
                     icon: Icons.event_outlined,
                     label: "Date d'echeance",
-                    value: invoice.dueDate.formatLong,
+                    value: invoice.dueDate?.formatLong ?? '-',
                     valueColor:
                         isOverdue ? theme.colorScheme.error : null,
                   ),
@@ -196,7 +219,7 @@ class _InvoiceDetailsBody extends ConsumerWidget {
                     Padding(
                       padding: const EdgeInsets.only(left: 24),
                       child: Text(
-                        invoice.dueDate.dueDateLabel,
+                        invoice.dueDate?.dueDateLabel ?? '',
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.error,
                           fontWeight: FontWeight.w600,
@@ -611,17 +634,73 @@ class _InvoiceDetailsBody extends ConsumerWidget {
             );
           }
         }
+      case 'duplicate':
+        try {
+          final newId = await notifier.duplicateInvoice(invoice);
+          if (newId != null && context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Facture dupliquée')),
+            );
+            context.go('/invoices/$newId');
+          }
+        } catch (e) {
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Erreur: $e')),
+            );
+          }
+        }
       case 'pdf':
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-              content:
-                  Text('Export PDF en cours de developpement')),
-        );
+        try {
+          final company = ref.read(settingsProvider).company;
+          if (company == null) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Veuillez d\'abord configurer votre entreprise dans Paramètres.')),
+            );
+            return;
+          }
+          final pdfBytes = await PdfService().generateInvoicePdf(invoice, company);
+          final fileName = '${invoice.invoiceNumber}.pdf';
+          await PdfShareService().sharePdf(pdfBytes, fileName);
+        } catch (e) {
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Erreur PDF: $e')),
+            );
+          }
+        }
       case 'share':
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-              content: Text('Partage en cours de developpement')),
+        try {
+          final company = ref.read(settingsProvider).company;
+          if (company == null) return;
+          final pdfBytes = await PdfService().generateInvoicePdf(invoice, company);
+          final fileName = '${invoice.invoiceNumber}.pdf';
+          await PdfShareService().sharePdf(pdfBytes, fileName);
+        } catch (e) {
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(content: Text('Erreur partage: $e')),
+            );
+          }
+        }
+      case 'delete':
+        final confirmed = await showConfirmDialog(
+          context: context,
+          title: 'Supprimer la facture',
+          message:
+              'Cette action est irréversible. La facture ${invoice.invoiceNumber} et toutes ses données seront définitivement supprimées.',
+          confirmText: 'Supprimer',
+          isDestructive: true,
         );
+        if (confirmed && context.mounted) {
+          final success = await notifier.deleteInvoice(invoiceId);
+          if (success && context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Facture supprimée')),
+            );
+            context.pop();
+          }
+        }
     }
   }
 }
@@ -735,7 +814,7 @@ class _LineItemRow extends StatelessWidget {
                 Text(
                   '${item.quantity.formatQuantity()} x ${item.unitPrice.formatCurrency()}'
                   '${item.discountPercent > 0 ? ' (-${item.discountPercent.formatPercent()})' : ''}'
-                  '${item.taxRate > 0 ? ' TVA ${item.taxRate.formatPercent()}' : ''}',
+                  '${item.taxRate > 0 ? ' Taxe ${item.taxRate.formatPercent()}' : ''}',
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
                   ),

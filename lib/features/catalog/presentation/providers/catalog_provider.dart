@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:facturier_pro/core/constants/supabase_constants.dart';
+import 'package:facturier_pro/core/errors/error_translator.dart';
 import 'package:facturier_pro/shared/models/catalog_item.dart';
 
 // ── State ──────────────────────────────────────────────────────────────────
@@ -89,7 +90,7 @@ class CatalogNotifier extends StateNotifier<CatalogState> {
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
-        error: 'Impossible de charger le catalogue. Veuillez réessayer.',
+        error: friendlyError(e, 'charger le catalogue'),
       );
     }
   }
@@ -116,7 +117,7 @@ class CatalogNotifier extends StateNotifier<CatalogState> {
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
-        error: 'Impossible de créer l\'article. Veuillez réessayer.',
+        error: friendlyError(e, "créer l\'article"),
       );
       return null;
     }
@@ -145,7 +146,7 @@ class CatalogNotifier extends StateNotifier<CatalogState> {
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
-        error: 'Impossible de mettre à jour l\'article. Veuillez réessayer.',
+        error: friendlyError(e, "mettre à jour l\'article"),
       );
       return null;
     }
@@ -173,7 +174,7 @@ class CatalogNotifier extends StateNotifier<CatalogState> {
     } catch (e) {
       state = state.copyWith(
         isLoading: false,
-        error: 'Impossible de supprimer l\'article. Veuillez réessayer.',
+        error: friendlyError(e, "supprimer l\'article"),
       );
       return false;
     }
